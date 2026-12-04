@@ -1,3 +1,12 @@
+# v0.2.10 (unreleased)
+
+## Fixes
+- **fix(antigravity)**: upstream `403` responses are now treated as account/model backoff rather than stale-token evidence. The gateway no longer refreshes the token or replays the same request, backs the `antigravity403_<model>` block off from 30 min up to 24 h, skips further Antigravity members in a combo after the first `403`, and preserves the original `403` when no other provider serves the request. A successful request clears the block.
+- **fix(antigravity)**: cache-block logs now distinguish `upstream_403`, `repeated_409_429` and `quota_exhausted`, and mask the account email.
+
+## Diagnostics
+- **fix(antigravity)**: diagnostic-only logging records privacy-safe Gemini/Antigravity stream metadata (finish/block reason, frame/candidate/text/tool counts and numeric usage) before translation, to help investigate empty responses. No prompt, response text, tool arguments, credentials or client session IDs are logged.
+
 # v0.2.9 (2026-11-24)
 
 ## Upstream sync
