@@ -1,4 +1,4 @@
-# v0.2.10 (unreleased)
+# v0.2.10 (2026-12-04)
 
 ## Fixes
 - **fix(antigravity)**: upstream `403` responses are now treated as account/model backoff rather than stale-token evidence. The gateway no longer refreshes the token or replays the same request, backs the `antigravity403_<model>` block off from 30 min up to 24 h, skips further Antigravity members in a combo after the first `403`, and preserves the original `403` when no other provider serves the request. A successful request clears the block.
