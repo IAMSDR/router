@@ -7,7 +7,7 @@ import LanguageSwitcher from "@/shared/components/LanguageSwitcher";
 import { useTheme } from "@/shared/hooks/useTheme";
 import { cn } from "@/shared/utils/cn";
 import { APP_CONFIG } from "@/shared/constants/config";
-import { LOCALE_COOKIE, normalizeLocale } from "@/i18n/config";
+import { getPreferredLocale } from "@/i18n/preference";
 import { LOCALE_FLAGS } from "@/shared/constants/locales";
 import { useNotificationStore } from "@/store/notificationStore";
 
@@ -18,19 +18,11 @@ function formatBytes(bytes) {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function getLocaleFromCookie() {
-  if (typeof document === "undefined") return "en";
-  const cookie = document.cookie
-    .split(";")
-    .find((c) => c.trim().startsWith(`${LOCALE_COOKIE}=`));
-  const value = cookie ? decodeURIComponent(cookie.split("=")[1]) : "en";
-  return normalizeLocale(value);
-}
-
 export default function ProfilePage() {
   const { theme, setTheme, isDark } = useTheme();
   const notify = useNotificationStore();
-  const [locale, setLocale] = useState(() => getLocaleFromCookie());
+  // Fork addition: synchronous preferred-locale init (localStorage → cookie) avoids an English flash before an effect runs.
+  const [locale, setLocale] = useState(() => getPreferredLocale());
   const [langOpen, setLangOpen] = useState(false);
   const [shutdownOpen, setShutdownOpen] = useState(false);
   const [isShuttingDown, setIsShuttingDown] = useState(false);

@@ -68,11 +68,6 @@ tests/unit/combo-credit-fallback.test.js :: combo credit fallback routes a 400 r
 # while this test still asserts it is never called for Responses tool input.
 tests/unit/headroom-responses-format.test.js :: compressWithHeadroom openai-responses format (#1998) skips Responses tool/reasoning history instead of collapsing it into a message (#2132)
 
-# Environment-dependent (fails identically on pre-merge fork master here): exercises the
-# combined Cursor pre-translate RTK + Headroom/Caveman/Ponytail injection on this dev
-# setup.
-tests/unit/rtk-cursor-pretranslate.test.js :: token savers on Cursor (pre-translate RTK) compresses role:tool git diffs before openai→cursor rewrite, then injects Headroom/Caveman/Ponytail
-
 # Environment-dependent (fails identically on pre-merge fork master here): this fork-only
 # test reads the developer's live ~/.9router DB and expects the custom
 # "tt/deepseek-v4-flash-free" model with a vision capability override, which only exists

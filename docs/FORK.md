@@ -209,7 +209,11 @@ silently because it *doesn't* conflict. Their resolution rules:
    ordering **loses the fork's override** (it demotes the static/override-aware
    lookup to last). Keep the fork's precedence (`staticCaps` first, which tries
    `outputAlias`, then `providerId`, then bare id forms) but may keep upstream's
-   `liveCaps` / `serviceCaps` local names.
+   `liveCaps` / `serviceCaps` local names. Thread upstream's `catalogProvider`
+   (`isCompatibleProvider ? outputAlias : providerId`, v0.5.128) as the third
+   argument in the fork's `outputAlias`/`providerId` calls and the terminal
+   fallback, so custom-catalog-gateway limits still resolve; the bare-id
+   (`null` provider) calls stay two-arg.
 
 ### `open-sse/providers/registry/index.js` — silent duplicate-binding hazard
 
@@ -320,6 +324,36 @@ fork's simple toggle) and keep the fork's `inlineTesting` / `inlineTestResult`
 state and the `CustomRelayModal` / `RelayDocsModal` imports. Both hunks are
 purely additive — no logic to reconcile.
 
+### v0.5.128 sync — new conflict anchors (v0.2.11)
+
+Five files conflicted for the first time; all are additive unions:
+
+- `open-sse/services/combo.js` — keep the fork's `antigravity403Result` capture
+  line directly above upstream's `classifyClaudeError` fallback mapping. Both
+  feed the same `shouldFallback` destructure.
+- `src/sse/handlers/chat.js` — upstream's Claude request-scoped early return
+  (`if (claudeError?.requestScoped) return result.response;`) sits where the
+  fork's Antigravity 403 comment was. Keep both comments and the return. The
+  return is inside `handleSingleModelChat`, so the caller's
+  `withReleasedResponse(…, policyRelease)` wrapper still releases the policy
+  concurrency slot — same as the existing Antigravity 403 return.
+- `src/sse/services/auth.js` — upstream split `getProviderCredentials` into a
+  Codex-recovery wrapper + `selectProviderCredentials`, and added the Azure
+  deployment-pool filter at the same anchor as the fork's Antigravity
+  strike-block filter. Union the imports (`getAntigravityStrikeBlockUntil` +
+  `recoverCodexRateLimitLocks`); the two filters are sequential `return false`
+  guards — note the shared closing brace: the fork block needs its own `}`
+  before upstream's `if (isAzureDeployment) {`.
+- `src/app/(dashboard)/dashboard/profile/page.js` — keep the fork's synchronous
+  initializer shape (and `notify`), but source it from upstream's
+  `getPreferredLocale()` (localStorage → cookie, window-guarded) instead of the
+  fork's deleted `getLocaleFromCookie()` or upstream's `useState("en")` + effect.
+- `src/app/(dashboard)/dashboard/usage/components/ProviderLimits/index.js` —
+  upstream restructured the quota render ternary (`!quota?.message ||
+  rawQuotas.length > 0 ? <QuotaTable/> : null`). Keep upstream's ternary and
+  re-insert the fork's `CfRouterUsageSummary` sibling block after it unchanged;
+  its `!quota?.message` guard still scopes it.
+
 ### Upstream tests that mock `@/lib/localDb`
 
 The fork's `src/app/api/v1/models/route.js` calls `initModelCapabilities()` and
@@ -339,7 +373,19 @@ Resolution: add the two fork extras to the mock, exactly like
 
 Upstream's `tests/unit/kimi-code-k31-context.test.js` (v0.5.123) is the second
 case; it is patched the same way. Any new upstream test that imports
-`buildModelsList` will need the same treatment.
+`buildModelsList` will need the same treatment. (v0.5.128 added
+`tests/unit/azure-deployment-pool.test.js` and
+`tests/unit/opencode-go-systemone.test.js` — both patched the same way in the
+v0.2.11 sync.)
+
+Sibling class (v0.5.128): upstream's `open-sse/handlers/chatCore/requestDetail.js`
+calls `saveRequestUsage()` from `@/lib/usageDb.js` on the non-streaming path, and
+the fork's `withEstimatedUsage` patch makes usage non-null for mock executor
+bodies. Any upstream test that mocks `@/lib/usageDb.js` without `saveRequestUsage`
+and drives `handleChatCore` non-streaming dies with *"No \"saveRequestUsage"
+export is defined"*. Resolution mirrors `tests/unit/headroom-chat-core.test.js`:
+add `saveRequestUsage: vi.fn(async () => {})` to the mock (done for
+`tests/unit/rtk-cursor-pretranslate.test.js` in the v0.2.11 sync).
 
 ### Semantics fixed by design (do not "fix" these on rebase)
 
