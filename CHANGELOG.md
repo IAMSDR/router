@@ -1,3 +1,8 @@
+# v0.2.11 (2026-12-09)
+
+## Upstream sync
+- **Upstream sync**: merged 9router upstream `v0.5.128` (`1f3117cd`) onto the fork; baseline was upstream `v0.5.123` (`5ae63d22`). 41 upstream commits, 132 files. Highlights arriving with the sync: RTK pytest/`go test` filters and fail-open normalization, Claude OAuth fingerprint alignment and request-scoped error classification, Antigravity native-identity mirroring with bounded 429 re-sends, Codex startup-overload failover and usage-lock recovery, Azure deployment pools, GLM-5.4 / Command Code / NVIDIA fixes, and dashboard language persistence. The fork's per-API-key access policies and quota enforcement (including slot release on upstream's new Claude early-return path), capability overrides (guard re-verified above every early return), Cf Router discovery and quota summary, `oc-bedrock`, disabled free/no-auth providers, dashboard Chat page, proxy-pool custom relay, and the Antigravity 403 strike-backoff are all preserved. See the upstream sections below for the detailed feature/fix list.
+
 # v0.2.10 (2026-12-04)
 
 ## Fixes
