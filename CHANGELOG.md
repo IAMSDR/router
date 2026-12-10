@@ -1,3 +1,17 @@
+# v0.2.12 (2026-12-10)
+
+## Features & Improvements
+- **feat(providers)**: new built-in Mistral Vibe (`mistralvibe`, aliases `mv` / `mistral-vibe`) on the $10/mo `vibe_budget` via `api.mistral.ai/v1/chat/completions`, wire-matched to Mistral Vibe CLI 3.2.1: strict per-role Pydantic allowlisting, interrupted tool-call repair, GLM-5.3 flash-vibe model remapping (`zai-glm-5-3-flash-vibe` → `-free`, public id rebrand), locally-blocked upgrade-only models, and SSE/thinking normalization. Models are discovered live from `/v1/models` (catalog-filtered). The quota tracker estimates USD spend locally per account (`<DATA_DIR>/mistralvibe-quota.json`) and optionally live-syncs the budget from `admin.mistral.ai` when an Ory session cookie is saved (redacted to `hasSessionCookie` in API responses), auto-parking exhausted accounts.
+- **feat(providers)**: new built-in Minimax Api (`minimaxapi`, aliases `mma` / `mavis`) on MiniMax's Anthropic-native Mavis gateway (`agent.minimax.io`) with farmed chat JWT accounts: stable session-UUID affinity, JWT renewal, usage service, and daily check-in (auto-checkin scheduler + manual trigger, `minimaxapiAutoCheckin` setting).
+- **feat(bulk-add)**: Mistral Vibe bulk text (`apiKey:session`, `email|apiKey:session`) and JSON upload (`account.json`: `[{email, apikey, session}]`); Minimax JWT pool JSON upload (`jwt_pool.json`). Large no-validate imports use the new transactional `POST /api/providers/bulk` endpoint (chunks of 500 in one SQLite transaction, `createProviderConnectionsBulk`).
+- **feat(cli-tools)**: OpenClaw/OpenCode settings split models by native protocol — Anthropic-format providers onto `anthropic-messages` (`9router-anthropic`), OpenAI-format (incl. Mistral Vibe) onto `openai-completions` (`9router`).
+- **feat(dashboard)**: Mistral Vibe quota pool card + live Sync; Minimax check-in panel with auto-toggle; Provider Limits rows carry currency units, `valueText`, `hidePercentage`, and `hideReset`. Account selection now uses per-provider (alias-resolved) mutexes instead of one global lock.
+- **security**: the Mistral session cookie is a credential — stripped by `toProviderConnectionResponse` (only `hasSessionCookie` returned), blank-on-edit preserves the saved cookie, `null` clears it; validate/test probes are GET-only (no inference POST). New quota/checkin APIs are JWT-protected in `dashboardGuard`.
+
+## Verification
+- Full suite: 5,291 pass / 27 known baseline fails — 0 regressions (`verify-no-regression` green). Provider/alias baselines regenerated (110 providers, 145 tokens); golden header snapshots updated for the two new providers (incl. `combined: true` auth fix for `minimaxapi`).
+- `npm run build` green; live smoke with a real Mistral key: validate → create → `/v1/chat/completions` 200, quota recorded.
+
 # v0.2.11 (2026-12-09)
 
 ## Upstream sync
