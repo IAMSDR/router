@@ -118,6 +118,13 @@ async function runHeavyStartup() {
   import("@/sse/services/backgroundTokenRefresh.js")
     .then(({ startBackgroundTokenRefresh }) => startBackgroundTokenRefresh())
     .catch((e) => console.log("[BackgroundTokenRefresh] scheduler start failed:", e.message));
+
+  // Built-in Minimax Api automatic daily check-in (+400/+1000 points) & 7-day JWT keepalive.
+  if (settings?.minimaxapiAutoCheckin?.enabled !== false) {
+    import("@/shared/services/minimaxAutoCheckin")
+      .then(({ configureMiniMax2ApiAutoCheckin }) => configureMiniMax2ApiAutoCheckin(settings))
+      .catch((e) => console.log("[MinimaxCheckin] scheduler start failed:", e.message));
+  }
 }
 
 // Cheap local check: keeps the scheduler module (and its provider graph) unloaded

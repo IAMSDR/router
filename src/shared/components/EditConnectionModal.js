@@ -29,6 +29,8 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
   const [cloudflareData, setCloudflareData] = useState({ accountId: "" });
   const [awsData, setAwsData] = useState({ profile: "", region: "", accessKeyId: "", sessionToken: "" });
   const [clearAwsSessionToken, setClearAwsSessionToken] = useState(false);
+  const [mistralSessionCookie, setMistralSessionCookie] = useState("");
+  const [clearMistralSessionCookie, setClearMistralSessionCookie] = useState(false);
   const [region, setRegion] = useState("");
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
@@ -67,6 +69,10 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
         });
         setClearAwsSessionToken(false);
       }
+      if (connection.provider === "mistralvibe") {
+        setMistralSessionCookie("");
+        setClearMistralSessionCookie(false);
+      }
       // Load region for providers that support it (e.g. xiaomi-tokenplan)
       const providerCfg = AI_PROVIDERS?.[connection.provider];
       if (providerCfg?.regions) {
@@ -81,6 +87,7 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
   const isOAuth = connection?.authType === "oauth";
   const isAzure = connection?.provider === "azure";
   const isCloudflareAi = connection?.provider === "cloudflare-ai";
+  const isMistralVibe = connection?.provider === "mistralvibe";
   const usesAwsCredentialForm = AI_PROVIDERS?.[connection?.provider]?.credentialForm === "aws";
   const isCompatible = connection
     ? (isOpenAICompatibleProvider(connection.provider) || isAnthropicCompatibleProvider(connection.provider))
@@ -204,6 +211,12 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
       }
       if (usesAwsCredentialForm) {
         updates.providerSpecificData = buildAwsSpecificData();
+      }
+      if (isMistralVibe) {
+        updates.providerSpecificData = {
+          ...(connection.providerSpecificData || {}),
+          sessionCookie: clearMistralSessionCookie ? null : mistralSessionCookie.trim(),
+        };
       }
       // Persist updated region for region-aware providers
       if (providerRegions && region) {
@@ -346,6 +359,41 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
                 />
                 Remove saved session token
               </label>
+            </div>
+          </div>
+        )}
+
+        {isMistralVibe && (
+          <div className="bg-sidebar/50 p-4 rounded-lg border border-accent/20">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="font-semibold text-sm">Mistral Vibe Live Quota Sync (Optional)</h3>
+              {connection.providerSpecificData?.hasSessionCookie && !clearMistralSessionCookie && (
+                <Badge variant="success" size="sm">Cookie Saved</Badge>
+              )}
+            </div>
+            <div className="flex flex-col gap-3">
+              <Input
+                label="Session Cookie (ory_session_...)"
+                type="password"
+                value={mistralSessionCookie}
+                onChange={(e) => setMistralSessionCookie(e.target.value)}
+                placeholder="ory_session_...=..."
+                hint="Leave blank to keep saved cookie. Paste Cookie header from admin.mistral.ai for live $10 budget sync."
+                disabled={clearMistralSessionCookie}
+              />
+              {connection.providerSpecificData?.hasSessionCookie && (
+                <label className="flex items-center gap-2 text-sm text-text-muted">
+                  <input
+                    type="checkbox"
+                    checked={clearMistralSessionCookie}
+                    onChange={(e) => {
+                      setClearMistralSessionCookie(e.target.checked);
+                      if (e.target.checked) setMistralSessionCookie("");
+                    }}
+                  />
+                  Remove saved session cookie
+                </label>
+              )}
             </div>
           </div>
         )}

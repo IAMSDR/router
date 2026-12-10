@@ -33,6 +33,8 @@ import { getSyntheticUsage } from "./usage/synthetic.js";
 import { getDeepRelayUsage } from "./usage/deeprelay.js";
 import { getOpenDesignUsage } from "./usage/opendesign.js";
 import { getCfRouterUsage } from "./usage/cfrouter.js";
+import { getMistralVibeUsage } from "./usage/mistralvibe.js";
+import { getMiniMax2ApiUsage } from "./usage/minimaxapi.js";
 import {
   getIflowUsage,
   getOllamaUsage,
@@ -87,6 +89,8 @@ const USAGE_HANDLERS = {
   cursor: (c) => getCursorUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
   // OAuth WorkOS JWT (workos: prefix) or plain ClinePass API key — same usage-limits URL.
   clinepass: (c) => getClinepassUsage(c.accessToken, c.apiKey, c.proxyOptions),
+  mistralvibe: (c) => getMistralVibeUsage(c),
+  minimaxapi: (c) => getMiniMax2ApiUsage(c),
 };
 
 // Qoder intl/CN share one usage path: PATs must be exchanged to a job token
@@ -108,6 +112,9 @@ export async function getUsageForProvider(connection, proxyOptions = null, optio
   if (!handler) return { message: `Usage API not implemented for ${provider}` };
   return await handler({
     provider,
+    connectionId: connection.id,
+    name: connection.name,
+    email: connection.email,
     authType: connection.authType,
     accessToken,
     apiKey,

@@ -156,17 +156,25 @@ export async function PUT(request, { params }) {
     ) {
       const incomingProviderSpecificData = { ...(providerSpecificData || {}) };
       const isAwsCredential = usesAwsCredentialForm(existing.provider);
+      const isMistralVibe = existing.provider === "mistralvibe";
       // The edit form cannot read the stored token back. An empty password field means
       // keep the saved credential; null explicitly removes it.
       if (isAwsCredential && incomingProviderSpecificData.sessionToken === "") {
         delete incomingProviderSpecificData.sessionToken;
       }
+      if (isMistralVibe && incomingProviderSpecificData.sessionCookie === "") {
+        delete incomingProviderSpecificData.sessionCookie;
+      }
+      delete incomingProviderSpecificData.hasSessionCookie;
       updateData.providerSpecificData = {
         ...(existing.providerSpecificData || {}),
         ...incomingProviderSpecificData,
       };
       if (isAwsCredential && incomingProviderSpecificData.sessionToken === null) {
         delete updateData.providerSpecificData.sessionToken;
+      }
+      if (isMistralVibe && incomingProviderSpecificData.sessionCookie === null) {
+        delete updateData.providerSpecificData.sessionCookie;
       }
 
       if (proxyConfig.hasAnyProxyField) {

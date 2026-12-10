@@ -228,14 +228,18 @@ export default function QuotaTable({
                   <span
                     className="text-text-muted truncate"
                     title={
-                      isUnlimited
+                      quota.valueText
+                        ? quota.valueText
+                        : isUnlimited
                         ? `${quota.used.toLocaleString()} used · Unlimited`
                         : isCreditBalance
                         ? `Credit balance: ${quota.total.toFixed(2)} ${quota.currency || ""}`
                          : `${quota.used.toLocaleString()} / ${totalLabel}`
                     }
                   >
-                    {isUnlimited
+                    {quota.valueText
+                      ? quota.valueText
+                      : isUnlimited
                       ? `${quota.used.toLocaleString()} used · Unlimited`
                       : isCreditBalance
                       ? `Credit: ${quota.total.toFixed(2)} ${quota.currency || ""}`
@@ -243,13 +247,16 @@ export default function QuotaTable({
                           quota.unit ? ` ${quota.unit}` : ""
                         }`}
                   </span>
-                  <span className={`font-medium ${isUnlimited ? "text-green-600 dark:text-green-400" : isCreditBalance ? "text-blue-600 dark:text-blue-400" : colors.text} shrink-0`}>
-                    {isUnlimited ? "Unlimited" : isCreditBalance ? "" : `${quota.remaining}%`}
-                  </span>
+                  {!quota.hidePercentage && (
+                    <span className={`font-medium ${isUnlimited ? "text-green-600 dark:text-green-400" : isCreditBalance ? "text-blue-600 dark:text-blue-400" : colors.text} shrink-0`}>
+                      {isUnlimited ? "Unlimited" : isCreditBalance ? "" : `${quota.remaining}%`}
+                    </span>
+                  )}
                 </div>
               </div>
 
               {/* Reset time */}
+              {!quota.hideReset && (
               <div className="min-w-0 shrink">
                 {countdown !== "-" || resetDisplay ? (
                   compact ? (
@@ -277,6 +284,7 @@ export default function QuotaTable({
                   <div className={`${resetPrimary} text-text-muted italic`}>N/A</div>
                 )}
               </div>
+              )}
 
               {/* Hide action */}
               {hasHideAction && (

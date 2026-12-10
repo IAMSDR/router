@@ -399,6 +399,22 @@ export async function POST(request) {
           break;
         }
 
+        case "minimaxapi": {
+          const res = await fetch("https://agent.minimax.io/mavis/api/v1/models?region=en&buildEnv=prod", {
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "User-Agent": "MiniMaxAgent",
+              "X-Mavis-Agent-Id": "main",
+              "x-api-key": "sk-xxx",
+              Accept: "application/json",
+            },
+            signal: AbortSignal.timeout(8000),
+          });
+          isValid = res.ok;
+          error = isValid ? null : `Invalid Minimax Api JWT (HTTP ${res.status})`;
+          break;
+        }
+
         case "cfrouter": // Fork addition: validate a new key without running inference.
         case "deepseek":
         case "groq":
@@ -432,6 +448,9 @@ export async function POST(request) {
           };
           const headers = {};
           if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+          if (PROVIDERS[provider]?.headers?.["User-Agent"]) {
+            headers["User-Agent"] = PROVIDERS[provider].headers["User-Agent"];
+          }
           const res = await fetch(endpoints[provider], { headers, signal: AbortSignal.timeout(8000) });
           // xai returns 400 for bad key, 403 for valid-but-no-credit. Other providers use 401.
           if (provider === "xai") {
@@ -658,6 +677,23 @@ export async function POST(request) {
             isValid = false;
             error = err.message;
           }
+          break;
+        }
+
+        case "mistralvibe": {
+          // Validate via GET /v1/models with official Mistral-Vibe User-Agent only
+          // (never fall back to an unattributed chat completion probe).
+          const res = await fetch("https://api.mistral.ai/v1/models", {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              Accept: "application/json",
+              "User-Agent": PROVIDERS.mistralvibe?.headers?.["User-Agent"] || "mistral-client-python/Mistral-Vibe/3.2.1",
+            },
+            signal: AbortSignal.timeout(8000),
+          });
+          isValid = res.ok;
+          if (!isValid) error = `Mistral Vibe key rejected (HTTP ${res.status})`;
           break;
         }
 

@@ -759,6 +759,36 @@ async function testApiKeyConnection(connection, effectiveProxy = null) {
         const res = await fetchWithConnectionProxy("https://api.mistral.ai/v1/models", { headers: { Authorization: `Bearer ${connection.apiKey}` } }, effectiveProxy);
         return { valid: res.ok, error: res.ok ? null : "Invalid API key" };
       }
+      case "mistralvibe": {
+        const res = await fetchWithConnectionProxy(
+          "https://api.mistral.ai/v1/models",
+          {
+            headers: {
+              Authorization: `Bearer ${connection.apiKey}`,
+              Accept: "application/json",
+              "User-Agent": PROVIDERS.mistralvibe?.headers?.["User-Agent"] || "mistral-client-python/Mistral-Vibe/3.2.1",
+            },
+          },
+          effectiveProxy,
+        );
+        return { valid: res.ok, error: res.ok ? null : "Invalid Mistral Vibe API key" };
+      }
+      case "minimaxapi": {
+        const res = await fetchWithConnectionProxy(
+          "https://agent.minimax.io/mavis/api/v1/models?region=en&buildEnv=prod",
+          {
+            headers: {
+              Authorization: `Bearer ${connection.apiKey}`,
+              "User-Agent": "MiniMaxAgent",
+              "X-Mavis-Agent-Id": "main",
+              "x-api-key": "sk-xxx",
+              Accept: "application/json",
+            },
+          },
+          effectiveProxy,
+        );
+        return { valid: res.ok, error: res.ok ? null : `Invalid Minimax Api JWT (HTTP ${res.status})` };
+      }
       case "xai": {
         const res = await fetchWithConnectionProxy("https://api.x.ai/v1/models", { headers: { Authorization: `Bearer ${connection.apiKey}` } }, effectiveProxy);
         return { valid: res.ok, error: res.ok ? null : "Invalid API key" };

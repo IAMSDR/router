@@ -865,6 +865,7 @@ export function parseQuotaData(provider, data) {
 
       case "minimax-code":
       case "minimax-code-global":
+      case "minimaxapi":
         // Service already returns dashboard-shaped rows: a credits balance
         // (isCreditBalance → 💰 with the amount as total) plus M Plan rate
         // windows as 0-100 percent rows. Pass through, preserving extras.
@@ -880,6 +881,10 @@ export function parseQuotaData(provider, data) {
               message: quota.message,
               isCreditBalance: quota.isCreditBalance,
               currency: quota.currency,
+              unit: quota.unit,
+              valueText: quota.valueText || null,
+              hidePercentage: quota.hidePercentage === true,
+              emptyMessage: quota.emptyMessage || null,
             });
           });
         }
@@ -888,8 +893,9 @@ export function parseQuotaData(provider, data) {
       case "opendesign-go":
       case "deeprelay":
       case "synthetic":
-        // Gateway quota rows: windows carry remainingPercentage; wallet/spend
-        // rows also carry a currency unit and an explicit unlimited flag.
+      case "mistralvibe":
+        // Gateway / Mistral Vibe quota rows: carry remainingPercentage, currency unit,
+        // optional unlimited flag (e.g. Tracked Requests), and optional emptyMessage.
         if (data.quotas) {
           Object.entries(data.quotas).forEach(([name, quota]) => {
             normalizedQuotas.push({
@@ -898,8 +904,10 @@ export function parseQuotaData(provider, data) {
               total: quota.total || 0,
               remainingPercentage: quota.remainingPercentage,
               resetAt: quota.resetAt || null,
-              unlimited: quota.unlimited,
+              unlimited: quota.unlimited === true,
               unit: quota.unit,
+              emptyMessage: quota.emptyMessage || null,
+              hideReset: quota.hideReset === true,
               windowStart: quota.windowStart,
             });
           });

@@ -65,6 +65,16 @@ export const ERROR_RULES = [
   // NVIDIA NIM returns 400 with "degraded" when specific model cluster is unhealthy.
   // Lock only the degraded model (modelScoped: true) without locking the API key.
   { provider: "nvidia", text: "degraded", cooldownMs: 15 * 60 * 1000, modelScoped: true },
+  // Mistral Vibe: account-scoped cooldowns prevent hammering dead/exhausted/rate-limited keys.
+  { provider: "mistralvibe", status: 401, cooldownMs: 30 * 60 * 1000, accountScoped: true },
+  { provider: "mistralvibe", status: 402, cooldownMs: 60 * 60 * 1000, accountScoped: true },
+  { provider: "mistralvibe", status: 403, cooldownMs: 30 * 60 * 1000, accountScoped: true },
+  { provider: "mistralvibe", status: 429, backoff: true, accountScoped: true },
+  // Minimax Api: account-scoped cooldowns prevent hammering empty/revoked/rate-limited JWT accounts.
+  { provider: "minimaxapi", status: 401, cooldownMs: 15 * 60 * 1000, accountScoped: true },
+  { provider: "minimaxapi", status: 402, cooldownMs: 30 * 60 * 1000, accountScoped: true },
+  { provider: "minimaxapi", status: 403, cooldownMs: 30 * 60 * 1000, accountScoped: true },
+  { provider: "minimaxapi", status: 429, backoff: true, accountScoped: true },
   { text: "no credentials",           cooldownMs: COOLDOWN.long },
   { text: "request not allowed",      cooldownMs: COOLDOWN.short },
   { text: "improperly formed request", cooldownMs: COOLDOWN.long },

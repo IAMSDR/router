@@ -49,7 +49,7 @@ const LIVE_MODEL_CATALOG_PROVIDERS = new Set([
   // fork additions: providers the models endpoint serves a live catalog for
   "alicode", "alicode-intl", "alims-intl", "anthropic", "cfrouter", "cline",
   "clinepass", "codex", "gemini", "gemini-cli", "github", "grok-cli", "kimchi",
-  "kiro", "muse", "nous", "ollama-local", "qoder", "qoder-cn",
+  "kiro", "mistralvibe", "muse", "nous", "ollama-local", "qoder", "qoder-cn",
 ]);
 
 const AUTO_PING_SETTINGS_KEYS = {
@@ -116,7 +116,124 @@ export default function ProviderDetailPage() {
   const stopOneByOneRef = useRef(false);
   const [importingQoderModels, setImportingQoderModels] = useState(false);
   const [importingClineModels, setImportingClineModels] = useState(false);
+  const [mistralVibeQuotaMessage, setMistralVibeQuotaMessage] = useState("");
+  const [mistralVibeQuota, setMistralVibeQuota] = useState(null);
+  const [syncingMistralVibeQuota, setSyncingMistralVibeQuota] = useState(false);
+  const [runningMiniMaxCheckin, setRunningMiniMaxCheckin] = useState(false);
+  const [miniMaxCheckinMessage, setMiniMaxCheckinMessage] = useState("");
+  const [miniMaxCheckinStatus, setMiniMaxCheckinStatus] = useState(null);
+  const [savingMiniMaxAutoCheckin, setSavingMiniMaxAutoCheckin] = useState(false);
   const { copied, copy } = useCopyToClipboard();
+
+  const fetchMistralVibeQuota = useCallback(async () => {
+    if (providerId !== "mistralvibe") return;
+    try {
+      const res = await fetch("/api/providers/mistralvibe/quota?top=50");
+      if (res.ok) {
+        const data = await res.json();
+        setMistralVibeQuota(data);
+      }
+    } catch {
+      // Ignore quota panel load error
+    }
+  }, [providerId]);
+
+  useEffect(() => {
+    if (providerId === "mistralvibe") {
+      queueMicrotask(() => { fetchMistralVibeQuota(); });
+    }
+  }, [providerId, connections.length, fetchMistralVibeQuota]);
+
+  const handleSyncMistralVibeQuota = async () => {
+    setSyncingMistralVibeQuota(true);
+    setMistralVibeQuotaMessage("");
+    try {
+      const res = await fetch("/api/providers/mistralvibe/quota", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (data.quota) setMistralVibeQuota(data.quota);
+        const s = data.sync || {};
+        setMistralVibeQuotaMessage(
+          `Quota sync done: ${s.ok || 0}/${s.checked || 0} synced, ${s.exhausted || 0} exhausted` +
+          (s.skipped_no_session ? `, ${s.skipped_no_session} without session cookie.` : ".")
+        );
+        await fetchConnections();
+      } else {
+        setMistralVibeQuotaMessage(data.error || "Failed to sync live quota");
+      }
+    } catch {
+      setMistralVibeQuotaMessage("Failed to sync live quota");
+    } finally {
+      setSyncingMistralVibeQuota(false);
+    }
+  };
+
+  const fetchMiniMaxCheckinStatus = useCallback(async () => {
+    if (providerId !== "minimaxapi") return;
+    try {
+      const res = await fetch("/api/providers/minimaxapi/checkin", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setMiniMaxCheckinStatus(data);
+      }
+    } catch {
+      // Ignore check-in status load error
+    }
+  }, [providerId]);
+
+  useEffect(() => {
+    if (providerId === "minimaxapi") {
+      queueMicrotask(() => { fetchMiniMaxCheckinStatus(); });
+    }
+  }, [providerId, connections.length, fetchMiniMaxCheckinStatus]);
+
+  const handleToggleMiniMaxAutoCheckin = async (nextEnabled) => {
+    if (savingMiniMaxAutoCheckin) return;
+    setSavingMiniMaxAutoCheckin(true);
+    try {
+      const prevCfg = miniMaxCheckinStatus?.config || { enabled: true, intervalMinutes: 360, renewWithinDays: 7, concurrency: 3 };
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          minimaxapiAutoCheckin: { ...prevCfg, enabled: nextEnabled },
+        }),
+      });
+      if (res.ok) {
+        await fetchMiniMaxCheckinStatus();
+        setMiniMaxCheckinMessage(
+          nextEnabled
+            ? "Auto check-in diaktifkan."
+            : "Auto check-in dijeda."
+        );
+      }
+    } finally {
+      setSavingMiniMaxAutoCheckin(false);
+    }
+  };
+
+  const handleMiniMax2ApiCheckin = async () => {
+    setRunningMiniMaxCheckin(true);
+    setMiniMaxCheckinMessage("");
+    try {
+      const res = await fetch("/api/providers/minimaxapi/checkin", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setMiniMaxCheckinMessage(
+          `Check-in selesai: ${data.claimed || 0} klaim baru, ${data.already || 0} sudah diklaim` +
+          (data.renewed ? `, ${data.renewed} token diperpanjang` : "") +
+          (data.failed ? `, ${data.failed} gagal.` : ".")
+        );
+        await Promise.all([fetchConnections(), fetchMiniMaxCheckinStatus()]);
+      } else {
+        setMiniMaxCheckinMessage(data.error || "Gagal menjalankan check-in Minimax Api");
+      }
+    } catch {
+      setMiniMaxCheckinMessage("Gagal menjalankan check-in Minimax Api");
+    } finally {
+      setRunningMiniMaxCheckin(false);
+    }
+  };
 
   const AG_RISK_STORAGE_KEY = "ag_risk_confirmed";
 
@@ -1822,6 +1939,107 @@ export default function ProviderDetailPage() {
             </div>
           </div>
 
+          {providerId === "mistralvibe" && mistralVibeQuota && (
+            <div className="mb-3 rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2.5 text-xs dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="font-semibold text-text-main">
+                    Vibe Budget Pool: ${Number(mistralVibeQuota.total_remaining_usd || 0).toFixed(2)} / ${Number(mistralVibeQuota.total_budget_usd || 0).toFixed(2)} remaining
+                  </span>
+                  <span className="text-text-muted">
+                    Used: ${Number(mistralVibeQuota.total_used_usd || 0).toFixed(4)}
+                  </span>
+                  <span className="text-text-muted">
+                    Synced: {mistralVibeQuota.synced_accounts || 0}/{mistralVibeQuota.total_accounts || 0}
+                  </span>
+                  {(mistralVibeQuota.exhausted_accounts || 0) > 0 && (
+                    <span className="text-amber-600 dark:text-amber-400">
+                      Exhausted: {mistralVibeQuota.exhausted_accounts}
+                    </span>
+                  )}
+                  <span className="text-text-muted">
+                    Requests: {mistralVibeQuota.total_requests || 0} · Tokens: {(mistralVibeQuota.total_tokens || 0).toLocaleString()}
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  icon="sync"
+                  variant="secondary"
+                  onClick={handleSyncMistralVibeQuota}
+                  loading={syncingMistralVibeQuota}
+                  title="Sync live vibe_budget from admin.mistral.ai using session cookies"
+                >
+                  Sync Quota
+                </Button>
+              </div>
+            </div>
+          )}
+          {providerId === "minimaxapi" && connections.length > 0 && (() => {
+            const mins = miniMaxCheckinStatus?.config?.intervalMinutes || 360;
+            const intervalText = mins % 60 === 0 ? `${mins / 60} jam` : `${mins} mnt`;
+            const lastSyncDate = miniMaxCheckinStatus?.config?.lastRunAt
+              ? new Date(miniMaxCheckinStatus.config.lastRunAt)
+              : null;
+            const lastSyncText = lastSyncDate && !Number.isNaN(lastSyncDate.getTime())
+              ? `${String(lastSyncDate.getHours()).padStart(2, "0")}:${String(lastSyncDate.getMinutes()).padStart(2, "0")}`
+              : null;
+
+            return (
+              <div className="mb-3 rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2.5 text-xs dark:border-white/10 dark:bg-white/[0.03]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-semibold text-text-main">
+                      Pool Minimax Api ({connections.filter((c) => c.isActive !== false).length} aktif)
+                    </span>
+                    {miniMaxCheckinStatus?.pool && (
+                      <span className="text-text-muted">
+                        Check-in hari ini: {miniMaxCheckinStatus.pool.claimedToday}/{miniMaxCheckinStatus.pool.active}
+                      </span>
+                    )}
+                    <span className="text-text-muted">
+                      Auto tiap {intervalText}
+                    </span>
+                    {lastSyncText && (
+                      <span className="text-text-muted">
+                        Terakhir: {lastSyncText}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <label className="inline-flex items-center gap-1.5 text-xs text-text-muted cursor-pointer">
+                      <span>Otomatis</span>
+                      <Toggle
+                        size="sm"
+                        checked={miniMaxCheckinStatus?.config?.enabled !== false}
+                        disabled={savingMiniMaxAutoCheckin}
+                        onChange={handleToggleMiniMaxAutoCheckin}
+                      />
+                    </label>
+                    <Button
+                      size="sm"
+                      icon="task_alt"
+                      variant="secondary"
+                      onClick={handleMiniMax2ApiCheckin}
+                      loading={runningMiniMaxCheckin}
+                      title="Klaim kredit harian dan perpanjang token yang hampir habis"
+                    >
+                      Check-in Sekarang
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+          {miniMaxCheckinMessage && (
+            <div className="mb-3 rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2 text-xs text-text-muted dark:border-white/10 dark:bg-white/[0.03]">
+              {miniMaxCheckinMessage}
+            </div>
+          )}
+          {mistralVibeQuotaMessage && (
+            <div className="mb-3 rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2 text-xs text-text-muted dark:border-white/10 dark:bg-white/[0.03]">
+              {mistralVibeQuotaMessage}
+            </div>
+          )}
           {connections.length === 0 ? (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">

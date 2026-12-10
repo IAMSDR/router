@@ -156,6 +156,9 @@ import p157 from "./deeprelay.js";
 import p158 from "./qwencloud.js";
 // Fork addition: use a named binding to avoid collisions with upstream's numbering.
 import cfrouter from "./cfrouter.js";
+// Zip additions: Mistral Vibe + Minimax Api (named bindings, same fork pattern as cfrouter).
+import mistralvibe from "./mistralvibe.js";
+import minimaxapi from "./minimaxapi.js";
 export default [
   p0,
   p1,
@@ -310,4 +313,6 @@ export default [
   p158,
   p159,
   cfrouter,
+  mistralvibe,
+  minimaxapi,
 ];

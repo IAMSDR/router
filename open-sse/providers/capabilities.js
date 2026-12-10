@@ -272,6 +272,16 @@ export const PROVIDER_CAPABILITIES = {
     "mistral-large-4": { vision: true, contextWindow: 1048576 },
     "mistral-large-4-0": { vision: true, contextWindow: 1048576 },
   },
+  // Mistral Vibe top-tier chat models.
+  "mistralvibe": {
+    "mistral-vibe-cli-latest": { vision: true, tools: true, reasoning: true, thinkingFormat: "openai", contextWindow: 262144 },
+    "zai-glm-5-3-flash-vibe": { vision: true, tools: true, reasoning: true, thinkingFormat: "openai", contextWindow: 262144, maxOutput: 32000 },
+    "mistral-medium-latest": { vision: true, tools: true, reasoning: true, thinkingFormat: "openai", contextWindow: 262144 },
+    "magistral-medium-latest": { vision: true, tools: true, reasoning: true, thinkingFormat: "openai", contextWindow: 131072 },
+    "mistral-code-latest": { vision: false, tools: true, reasoning: false, contextWindow: 262144 },
+    "codestral-latest": { vision: false, tools: true, reasoning: false, contextWindow: 262144 },
+    "mistral-vibe-cli-fast": { vision: true, tools: true, reasoning: false, contextWindow: 262144 },
+  },
   // NVIDIA NIM is OpenAI-compatible → rejects MiniMax/GLM native `thinking` field.
   // Force openai reasoning_effort format for its reasoning models. #issue
   "nvidia": {
@@ -540,6 +550,10 @@ PROVIDER_CAPABILITIES.dv = PROVIDER_CAPABILITIES["devin-cli"];
 PROVIDER_CAPABILITIES.devin = PROVIDER_CAPABILITIES["devin-cli"];
 // The global mcode site serves the same catalog — share the capability table.
 PROVIDER_CAPABILITIES["minimax-code-global"] = PROVIDER_CAPABILITIES["minimax-code"];
+PROVIDER_CAPABILITIES["minimaxapi"] = {
+  "MiniMax-M3":       { tools: true, vision: true, reasoning: true, thinkingFormat: "claude-adaptive", contextWindow: 512000, maxOutput: 128000 },
+  "MiniMax-M3.1-Flash": { tools: true, vision: true, reasoning: true, thinkingFormat: "claude-adaptive", thinkingCanDisable: false, contextWindow: 512000, maxOutput: 128000 },
+};
 // SenseNova intl: limits from token.sensenova.ai/v1/models (context_length 262144,
 // max_output_length 65536, text+image in, reasoning) — below the CN 1M window, so
 // scoped to the intl provider; CN entries keep their own values.

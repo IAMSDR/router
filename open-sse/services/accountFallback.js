@@ -43,6 +43,7 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
         shouldFallback: true,
         cooldownMs: rule.cooldownMs,
         modelScoped: Boolean(rule.modelScoped),
+        accountScoped: Boolean(rule.accountScoped),
       };
     }
 
@@ -50,9 +51,19 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
     if (rule.status && rule.status === status) {
       if (rule.backoff) {
         const newLevel = Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel);
-        return { shouldFallback: true, cooldownMs: getQuotaCooldown(newLevel), newBackoffLevel: newLevel };
+        return {
+          shouldFallback: true,
+          cooldownMs: getQuotaCooldown(newLevel),
+          newBackoffLevel: newLevel,
+          accountScoped: Boolean(rule.accountScoped),
+        };
       }
-      return { shouldFallback: true, cooldownMs: rule.cooldownMs };
+      return {
+        shouldFallback: true,
+        cooldownMs: rule.cooldownMs,
+        modelScoped: Boolean(rule.modelScoped),
+        accountScoped: Boolean(rule.accountScoped),
+      };
     }
   }
 

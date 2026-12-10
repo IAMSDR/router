@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Button, Badge, Input, Modal, Select } from "@/shared/components";
 import { AI_PROVIDERS } from "@/shared/constants/providers";
-import { planBulkAdd } from "@/shared/utils/bulkAdd";
+import { parseMiniMax2ApiBulkJson, parseMistralVibeBulkJson, planBulkAdd } from "@/shared/utils/bulkAdd";
 import AzureDeploymentPoolFields from "@/shared/components/AzureDeploymentPoolFields";
 import { parseAzureDeploymentNames } from "open-sse/providers/azureDeployment.js";
 
@@ -15,13 +15,22 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
   const isOllamaLocal = provider === "ollama-local";
   const isCookie = authType === "cookie";
   const isXaiApiKey = provider === "xai" && !isCookie;
-  const credentialLabel = isCookie ? "Cookie Value" : provider === "qoder" || provider === "qoder-cn" ? "Personal Access Token (PAT)" : "API Key";
+  const isMiniMax2Api = provider === "minimaxapi";
+  const credentialLabel = isCookie
+    ? "Cookie Value"
+    : provider === "qoder" || provider === "qoder-cn"
+      ? "Personal Access Token (PAT)"
+      : isMiniMax2Api
+        ? "Chat JWT Token"
+        : "API Key";
   const credentialPlaceholder = isCookie
     ? (provider === "grok-web" ? "sso=xxxxx... or just the raw value" : "eyJhbGciOi...")
-    : (isXaiApiKey ? "xai-..." : provider === "qoder" || provider === "qoder-cn" ? "pt-..." : "");
+    : (isXaiApiKey ? "xai-..." : provider === "qoder" || provider === "qoder-cn" ? "pt-..." : provider === "mistralvibe" ? "mstrl_..." : isMiniMax2Api ? "eyJhbGciOi..." : "");
 
   const isAzure = provider === "azure";
   const isCloudflareAi = provider === "cloudflare-ai";
+  const isMistralVibe = provider === "mistralvibe";
+  const supportsJsonBulkUpload = isMistralVibe || isMiniMax2Api;
   // Capability, not identity: gating this on `provider === "bedrock"` left bedrock-xai with no
   // way to enter a profile at all, which is the same mistake as hardcoding the API-key exemption.
   const usesAwsCredentialForm =
@@ -50,6 +59,7 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
   });
   const azurePool = parseAzureDeploymentNames(azureData.deploymentNames);
   const [cloudflareData, setCloudflareData] = useState({ accountId: "" });
+  const [mistralVibeSessionCookie, setMistralVibeSessionCookie] = useState("");
   const [bedrockData, setBedrockData] = useState({
     profile: "",
     region: "",
@@ -88,11 +98,22 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
     ? `name1|sk-key1|acc123456\nname2|sk-key2|def789012\nsk-key-only-auto-named`
     : provider === "qoder" || provider === "qoder-cn"
       ? `name1|pt-xxxxx\nname2|pt-yyyyy\npt-only-auto-named`
-      : BULK_PLACEHOLDER;
+      : isMistralVibe
+        ? `mstrl_xxxxx:ory_session_...=...\nmstrl_yyyyy:ory_session_...=...\nmstrl_only_without_session`
+        : isMiniMax2Api
+          ? `eyJhbGciOiJIUzI1NiIs...\neyJhbGciOiJIUzI1NiIs...\neyJhbGciOiJIUzI1NiIs...`
+          : BULK_PLACEHOLDER;
 
   const [mode, setMode] = useState("single"); // "single" | "bulk"
   const [bulkText, setBulkText] = useState("");
+  const [bulkJsonFile, setBulkJsonFile] = useState(null); // { fileName, entries, skipped, withSession }
+  const [bulkJsonError, setBulkJsonError] = useState("");
+  const [bulkValidate, setBulkValidate] = useState(true);
+  const [bulkProgress, setBulkProgress] = useState(null); // { done, total }
   const [bulkResult, setBulkResult] = useState(null); // { success, failed }
+  const bulkFileInputRef = useRef(null);
+  const bulkCancelRef = useRef(false);
+  const bulkAbortRef = useRef(null);
 
   const buildProviderSpecificData = () => {
     if (isOllamaLocal && formData.ollamaHostUrl.trim()) {
@@ -110,6 +131,9 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
     }
     if (isCloudflareAi) {
       return { accountId: cloudflareData.accountId };
+    }
+    if (isMistralVibe && mistralVibeSessionCookie.trim()) {
+      return { sessionCookie: mistralVibeSessionCookie.trim() };
     }
     if (usesAwsCredentialForm) {
       // Only send what the user filled in: an empty `profile` would otherwise select profile
@@ -198,56 +222,156 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
     }
   };
 
+  const handleBulkJsonUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBulkJsonError("");
+    setBulkResult(null);
+    try {
+      const text = await file.text();
+      const { entries, skipped } = isMiniMax2Api
+        ? parseMiniMax2ApiBulkJson(text, existingNames)
+        : parseMistralVibeBulkJson(text, existingNames);
+      if (entries.length === 0) {
+        setBulkJsonFile(null);
+        setBulkJsonError(
+          isMiniMax2Api
+            ? "No valid accounts found in JSON (expected jwt_pool.json fields: token, optional email/uuid/device)."
+            : "No valid accounts found in JSON (expected fields: apikey, optional email & session)."
+        );
+        return;
+      }
+      const withSession = entries.filter((item) => item.providerSpecificData?.sessionCookie).length;
+      setBulkJsonFile({
+        fileName: file.name,
+        entries,
+        skipped,
+        withSession,
+      });
+      // Default validation OFF for large batches so uploading hundreds of accounts is fast
+      if (entries.length > 20) setBulkValidate(false);
+    } catch (err) {
+      setBulkJsonFile(null);
+      setBulkJsonError(err?.message || "Failed to parse JSON file");
+    }
+  };
+
   const handleBulkSubmit = async () => {
-    const lines = bulkText.split("\n");
-    if (!lines.length) return;
-    // Plan collision-free names against existing connections so a generated
-    // "Key N" never matches a saved name (which the backend would upsert /
-    // overwrite instead of inserting). See bulkAdd.js for the full rationale.
-    const plan = planBulkAdd(lines, existingNames, { isCloudflareAi });
+    const plan =
+      supportsJsonBulkUpload && bulkJsonFile?.entries?.length
+        ? bulkJsonFile.entries
+        : planBulkAdd(bulkText.split("\n"), existingNames, { isCloudflareAi, isMistralVibe });
     if (!plan.length) return;
+
+    bulkCancelRef.current = false;
+    const abortCtrl = new AbortController();
+    bulkAbortRef.current = abortCtrl;
     setSaving(true);
     setBulkResult(null);
+    setBulkProgress({ done: 0, total: plan.length });
+
     let success = 0;
     let failed = 0;
-    for (const entry of plan) {
-      try {
-        // Validate each key before saving so bulk-added connections get a
-        // real status (active/unknown) like single adds, instead of a
-        // hardcoded "unknown" that never flips until a manual test.
-        let isValid = false;
-        try {
-          const vres = await fetch("/api/providers/validate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ provider, apiKey: entry.apiKey }),
-          });
-          const vdata = await vres.json().catch(() => ({}));
-          isValid = !!vdata.valid;
-        } catch {
-          isValid = false;
+    let skipped = 0;
+    let done = 0;
+    const shouldValidate = supportsJsonBulkUpload ? bulkValidate : true;
+
+    try {
+      if (!shouldValidate && plan.length > 5) {
+        // Fast transactional bulk endpoint: inserts chunks of 500 in one SQLite tx each.
+        const CHUNK_SIZE = 500;
+        for (let offset = 0; offset < plan.length; offset += CHUNK_SIZE) {
+          if (bulkCancelRef.current) break;
+          const chunk = plan.slice(offset, offset + CHUNK_SIZE);
+          try {
+            const res = await fetch("/api/providers/bulk", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              signal: abortCtrl.signal,
+              body: JSON.stringify({
+                provider,
+                items: chunk.map((entry) => ({
+                  name: entry.name,
+                  apiKey: entry.apiKey,
+                  testStatus: "unknown",
+                  ...(entry.providerSpecificData ? { providerSpecificData: entry.providerSpecificData } : {}),
+                })),
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+              success += Number(data.created || 0);
+              skipped += Number(data.skipped || 0);
+            } else {
+              failed += chunk.length;
+            }
+          } catch (err) {
+            if (err?.name === "AbortError") break;
+            failed += chunk.length;
+          }
+          done = Math.min(plan.length, offset + chunk.length);
+          setBulkProgress({ done, total: plan.length });
         }
-        const res = await fetch("/api/providers", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            provider,
-            apiKey: entry.apiKey,
-            name: entry.name,
-            priority: 1,
-            testStatus: isValid ? "active" : "unknown",
-            ...(entry.providerSpecificData ? { providerSpecificData: entry.providerSpecificData } : {}),
-          }),
-        });
-        if (res.ok) success++;
-        else failed++;
-      } catch {
-        failed++;
+      } else {
+        const concurrency = supportsJsonBulkUpload ? 5 : 1;
+        let cursor = 0;
+
+        const worker = async () => {
+          while (!bulkCancelRef.current) {
+            const idx = cursor++;
+            if (idx >= plan.length) break;
+            const entry = plan[idx];
+            try {
+              let isValid = !shouldValidate;
+              if (shouldValidate) {
+                try {
+                  const vres = await fetch("/api/providers/validate", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    signal: abortCtrl.signal,
+                    body: JSON.stringify({ provider, apiKey: entry.apiKey }),
+                  });
+                  const vdata = await vres.json().catch(() => ({}));
+                  isValid = !!vdata.valid;
+                } catch {
+                  isValid = false;
+                }
+              }
+              if (bulkCancelRef.current) break;
+              const res = await fetch("/api/providers", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                signal: abortCtrl.signal,
+                body: JSON.stringify({
+                  provider,
+                  apiKey: entry.apiKey,
+                  name: entry.name,
+                  priority: 1,
+                  testStatus: isValid ? "active" : "unknown",
+                  ...(entry.providerSpecificData ? { providerSpecificData: entry.providerSpecificData } : {}),
+                }),
+              });
+              if (res.ok) success++;
+              else failed++;
+            } catch (err) {
+              if (err?.name !== "AbortError") failed++;
+            } finally {
+              done += 1;
+              setBulkProgress({ done, total: plan.length });
+            }
+          }
+        };
+
+        await Promise.all(Array.from({ length: Math.min(concurrency, plan.length) }, () => worker()));
       }
+    } finally {
+      bulkAbortRef.current = null;
+      setSaving(false);
+      setBulkProgress(null);
+      setBulkResult({ success, failed, skipped, stopped: bulkCancelRef.current });
+      if (success > 0 && onBulkDone) onBulkDone();
     }
-    setSaving(false);
-    setBulkResult({ success, failed });
-    if (success > 0 && onBulkDone) onBulkDone();
   };
 
   if (!provider) return null;
@@ -266,30 +390,137 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
 
         {mode === "bulk" && (
           <div className="flex flex-col gap-3">
-            <p className="text-xs text-text-muted">
-              {isCloudflareAi
-                ? <>One key per line. Format: <code>name|apiKey|accountId</code> or just <code>apiKey</code> (auto-named by index).</>
-                : provider === "qoder" || provider === "qoder-cn"
-                  ? <>One PAT per line. Format: <code>name|pt-...</code> or just <code>pt-...</code> (auto-named by index).</>
-                  : <>One key per line. Format: <code>name|apiKey</code> or just <code>apiKey</code> (auto-named by index).</>
-              }
-            </p>
-            <textarea
-              className="w-full rounded border border-accent/30 bg-sidebar p-2 text-sm font-mono resize-y min-h-[140px] focus:outline-none focus:ring-1 focus:ring-primary"
-              placeholder={bulkPlaceholder}
-              value={bulkText}
-              onChange={(e) => setBulkText(e.target.value)}
-            />
-            {bulkResult && (
-              <div className={`text-sm font-medium ${bulkResult.failed > 0 ? "text-yellow-400" : "text-green-400"}`}>
-                ✓ {bulkResult.success} added{bulkResult.failed > 0 ? `, ✗ ${bulkResult.failed} failed` : ""}
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs text-text-muted">
+                {isCloudflareAi
+                  ? <>One key per line. Format: <code>name|apiKey|accountId</code> or just <code>apiKey</code> (auto-named by index).</>
+                  : provider === "qoder" || provider === "qoder-cn"
+                    ? <>One PAT per line. Format: <code>name|pt-...</code> or just <code>pt-...</code> (auto-named by index).</>
+                    : isMistralVibe
+                      ? <>One account per line. Format: <code>apiKey:session</code>, <code>email|apiKey:session</code>, or <code>apiKey</code> — or upload <code>account.json</code>.</>
+                      : isMiniMax2Api
+                        ? <>One <code>JWT</code> per line (auto-named) — or upload <code>jwt_pool.json</code>.</>
+                        : <>One key per line. Format: <code>name|apiKey</code> or just <code>apiKey</code> (auto-named by index).</>
+                }
+              </p>
+              {supportsJsonBulkUpload && (
+                <>
+                  <input
+                    ref={bulkFileInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleBulkJsonUpload}
+                    className="hidden"
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon="upload_file"
+                    disabled={saving}
+                    onClick={() => bulkFileInputRef.current?.click()}
+                    className="shrink-0"
+                  >
+                    Upload JSON
+                  </Button>
+                </>
+              )}
+            </div>
+
+            {supportsJsonBulkUpload && bulkJsonError && (
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+                {bulkJsonError}
               </div>
             )}
+
+            {supportsJsonBulkUpload && bulkJsonFile && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-brand-500/30 bg-brand-500/10 px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-medium text-text-main truncate">{bulkJsonFile.fileName}</div>
+                  <div className="text-text-muted">
+                    {bulkJsonFile.entries.length} account(s) ready
+                    {isMistralVibe ? ` (${bulkJsonFile.withSession} with session cookie` : " ("}
+                    {isMistralVibe && bulkJsonFile.skipped > 0
+                      ? `, ${bulkJsonFile.skipped} skipped)`
+                      : isMistralVibe
+                        ? ")"
+                        : `${bulkJsonFile.skipped > 0 ? `${bulkJsonFile.skipped} skipped` : "from JSON"})`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setBulkJsonFile(null)}
+                  className="text-xs text-text-muted hover:text-text-main shrink-0 cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+
+            {!(supportsJsonBulkUpload && bulkJsonFile) && (
+              <textarea
+                className="w-full rounded border border-accent/30 bg-sidebar p-2 text-sm font-mono resize-y min-h-[140px] focus:outline-none focus:ring-1 focus:ring-primary"
+                placeholder={bulkPlaceholder}
+                value={bulkText}
+                onChange={(e) => setBulkText(e.target.value)}
+              />
+            )}
+
+            {supportsJsonBulkUpload && (
+              <label className="flex items-center gap-2 text-xs text-text-muted cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={bulkValidate}
+                  disabled={saving}
+                  onChange={(e) => setBulkValidate(e.target.checked)}
+                />
+                Validate each credential online before saving (uncheck for fast large JSON imports)
+              </label>
+            )}
+
+            {bulkProgress && (
+              <div className="text-xs text-text-muted font-mono">
+                Importing {bulkProgress.done} / {bulkProgress.total}...
+              </div>
+            )}
+
+            {bulkResult && (
+              <div className={`text-sm font-medium ${bulkResult.failed > 0 ? "text-yellow-400" : "text-green-400"}`}>
+                ✓ {bulkResult.success} added
+                {bulkResult.skipped > 0 ? `, ${bulkResult.skipped} skipped` : ""}
+                {bulkResult.failed > 0 ? `, ✗ ${bulkResult.failed} failed` : ""}
+                {bulkResult.stopped ? " (stopped)" : ""}
+              </div>
+            )}
+
             <div className="flex gap-2">
-              <Button onClick={handleBulkSubmit} fullWidth disabled={saving || !bulkText.trim()}>
-                {saving ? "Adding..." : "Add All Keys"}
-              </Button>
-              <Button onClick={onClose} variant="ghost" fullWidth>Cancel</Button>
+              {saving && supportsJsonBulkUpload ? (
+                <Button
+                  onClick={() => {
+                    bulkCancelRef.current = true;
+                    bulkAbortRef.current?.abort?.();
+                  }}
+                  variant="secondary"
+                  fullWidth
+                >
+                  Stop ({bulkProgress ? `${bulkProgress.done}/${bulkProgress.total}` : "..."})
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleBulkSubmit}
+                  fullWidth
+                  disabled={saving || (!(supportsJsonBulkUpload && bulkJsonFile?.entries?.length) && !bulkText.trim())}
+                >
+                  {saving
+                    ? "Adding..."
+                    : supportsJsonBulkUpload && bulkJsonFile?.entries?.length
+                      ? `Import ${bulkJsonFile.entries.length} Accounts`
+                      : isMiniMax2Api
+                        ? "Add All JWTs"
+                        : "Add All Keys"}
+                </Button>
+              )}
+              <Button onClick={onClose} variant="ghost" fullWidth disabled={saving}>Cancel</Button>
             </div>
           </div>
         )}
@@ -414,6 +645,21 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
             />
             <p className="text-xs text-text-muted mt-2">
               Find your Account ID in the right sidebar of <a href="https://dash.cloudflare.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">dash.cloudflare.com</a>
+            </p>
+          </div>
+        )}
+        {isMistralVibe && (
+          <div className="bg-sidebar/50 p-4 rounded-lg border border-accent/20">
+            <h3 className="font-semibold mb-2 text-sm">Live Quota Sync (Optional)</h3>
+            <Input
+              label="Mistral Session Cookie (optional)"
+              type="password"
+              value={mistralVibeSessionCookie}
+              onChange={(e) => setMistralVibeSessionCookie(e.target.value)}
+              placeholder="ory_session...=..."
+            />
+            <p className="text-xs text-text-muted mt-2">
+              Chat uses only the Vibe API key. Add the Kratos <code>Cookie</code> header if you want live <code>vibe_budget</code> sync from <code>admin.mistral.ai</code>.
             </p>
           </div>
         )}

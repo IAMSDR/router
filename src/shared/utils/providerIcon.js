@@ -6,9 +6,10 @@ const ICON_ALIASES = {
   "gitlab-duo": "gitlab",
   "vercel-ai-gateway": "vercel",
   "ollama-search": "ollama",
-  // MiniMax Code rides the existing MiniMax brand mark
+  // MiniMax Code & Minimax Api ride the existing MiniMax brand mark
   "minimax-code": "minimax",
   "minimax-code-global": "minimax",
+  minimaxapi: "minimax",
   // Zen is the same opencode.ai brand
   "opencode-zen": "opencode",
   // Web-cookie variants ride their brand's existing mark
@@ -16,6 +17,8 @@ const ICON_ALIASES = {
   "muse-web": "muse",
   "gemini-web": "gemini",
   "chatgpt-web": "openai",
+  // Mistral Vibe rides the Mistral brand mark
+  mistralvibe: "mistral",
 };
 
 // Runtime only — first 404 remembers id for the whole session

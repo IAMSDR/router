@@ -18,6 +18,7 @@ import { NOUS_MODELS_URL, normalizeNousModels } from "open-sse/services/nous.js"
 import { resolveCommandCodeModels } from "open-sse/services/commandcodeModels.js";
 import { getCapabilitiesForModel } from "open-sse/providers/capabilities.js";
 import { getThinkingLevels } from "open-sse/providers/thinkingLevels.js";
+import { MISTRALVIBE_CATALOG_IDS, UPSTREAM_TO_PUBLIC_MODEL, VIBE_USER_AGENT as MISTRALVIBE_USER_AGENT } from "open-sse/executors/mistralvibe.js";
 import codexProvider from "open-sse/providers/registry/codex.js";
 
 /**
@@ -384,6 +385,33 @@ const PROVIDER_MODELS_CONFIG = {
   groq: createOpenAIModelsConfig("https://api.groq.com/openai/v1/models"),
   xai: createOpenAIModelsConfig("https://api.x.ai/v1/models"),
   mistral: createOpenAIModelsConfig("https://api.mistral.ai/v1/models"),
+  mistralvibe: {
+    url: "https://api.mistral.ai/v1/models",
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      "User-Agent": MISTRALVIBE_USER_AGENT,
+    },
+    authHeader: "Authorization",
+    authPrefix: "Bearer ",
+    parseResponse: (data) =>
+      parseOpenAIStyleModels(data)
+        .map((m) => {
+          const rawId = typeof m?.id === "string" ? m.id : "";
+          const publicId = UPSTREAM_TO_PUBLIC_MODEL[rawId] || rawId;
+          return { ...m, id: publicId };
+        })
+        .filter((m) => Boolean(m.id && MISTRALVIBE_CATALOG_IDS.has(m.id)))
+        .map((m) => ({
+          id: m.id,
+          name: m.id === "zai-glm-5-3-flash-vibe" ? "GLM-5.3 Flash" : (m.name || m.id),
+          ...(typeof m.max_context_length === "number" && m.max_context_length > 0
+            ? { contextLength: m.max_context_length }
+            : {}),
+          ...(m.capabilities?.vision !== undefined ? { isVL: Boolean(m.capabilities.vision) } : {}),
+          ...(m.capabilities?.reasoning !== undefined ? { isReasoning: Boolean(m.capabilities.reasoning) } : {}),
+        })),
+  },
   perplexity: createOpenAIModelsConfig("https://api.perplexity.ai/v1/models"),
   "perplexity-agent": createOpenAIModelsConfig("https://api.perplexity.ai/v1/models"),
   together: createOpenAIModelsConfig("https://api.together.xyz/v1/models"),

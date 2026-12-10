@@ -8,8 +8,8 @@ import { getAntigravityQuotaCache, getAntigravityModelQuota, getAntigravityStrik
 import { recoverCodexRateLimitLocks } from "./codexQuotaRecovery.js";
 import * as log from "../utils/logger.js";
 
-// Mutex to prevent race conditions during account selection
-let selectionMutex = Promise.resolve();
+// Per-provider mutexes prevent round-robin races within a provider without blocking unrelated providers.
+const providerSelectionMutexes = new Map();
 
 const FORBIDDEN_BASE_MS = 30 * 60 * 1000;
 const FORBIDDEN_CYCLE_MS = 24 * 60 * 60 * 1000;
@@ -62,16 +62,18 @@ async function selectProviderCredentials(provider, excludeConnectionIds = null, 
     : (excludeConnectionIds ? new Set([excludeConnectionIds]) : new Set());
   const preferredConnectionId = options?.preferredConnectionId || null;
   const requestedModel = options?.requestedModel || model;
-  // Acquire mutex to prevent race conditions
-  const currentMutex = selectionMutex;
+  // Resolve alias upfront so per-provider mutexes never fragment on aliases ("mv" vs "mistralvibe").
+  const providerId = resolveProviderId(provider);
+  const previousMutex = providerSelectionMutexes.get(providerId) || Promise.resolve();
   let resolveMutex;
-  selectionMutex = new Promise(resolve => { resolveMutex = resolve; });
+  const nextMutex = new Promise(resolve => { resolveMutex = resolve; });
+  providerSelectionMutexes.set(providerId, nextMutex);
+
+  let selectedConnection = null;
+  let availableAccountCount = 0;
 
   try {
-    await currentMutex;
-
-    // Resolve alias to provider ID (e.g., "kc" -> "kilocode")
-    const providerId = resolveProviderId(provider);
+    await previousMutex;
 
     const settings = await getSettings();
     if (Array.isArray(settings?.disabledProviders) && settings.disabledProviders.includes(providerId)) {
@@ -255,7 +257,18 @@ async function selectProviderCredentials(provider, excludeConnectionIds = null, 
       connection = availableConnections[0];
     }
 
-    const resolvedProxy = await resolveConnectionProxyConfig(connection.providerSpecificData || {});
+    selectedConnection = connection;
+    availableAccountCount = availableConnections.length;
+  } finally {
+    if (resolveMutex) resolveMutex();
+    if (providerSelectionMutexes.get(providerId) === nextMutex) {
+      providerSelectionMutexes.delete(providerId);
+    }
+  }
+
+  // Resolve outbound proxy config outside the per-provider mutex so concurrent agent requests don't serialize on proxy lookup.
+  const connection = selectedConnection;
+  const resolvedProxy = await resolveConnectionProxyConfig(connection.providerSpecificData || {});
 
     return {
       authType: connection.authType,
@@ -282,16 +295,13 @@ async function selectProviderCredentials(provider, excludeConnectionIds = null, 
       connectionId: connection.id,
       // Eligible accounts left for this request. Executors use it to tell whether an
       // in-stream overload can still fail over to another account.
-      availableAccountCount: availableConnections.length,
+      availableAccountCount,
       // Include current status for optimization check
       testStatus: connection.testStatus,
       lastError: connection.lastError,
       // Pass full connection for clearAccountError to read modelLock_* keys
       _connection: connection
     };
-  } finally {
-    if (resolveMutex) resolveMutex();
-  }
 }
 
 /**

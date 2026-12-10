@@ -36,6 +36,8 @@ import WindsurfExecutor from "./windsurf.js";
 import { DefaultExecutor } from "./default.js";
 import { MinimaxCodeExecutor } from "./minimax-code.js";
 import { DevinCliExecutor } from "./devin-cli.js";
+import { MistralVibeExecutor } from "./mistralvibe.js";
+import { MinimaxApiExecutor } from "./minimaxapi.js";
 
 const executors = {
   antigravity: new AntigravityExecutor(),
@@ -91,6 +93,12 @@ const executors = {
   // Fork-owned OpenCode-style Bedrock (API key only, auto region) — see registry/oc-bedrock.js.
   "oc-bedrock": new OcBedrockExecutor(),
   broc: new OcBedrockExecutor(), // Alias for oc-bedrock
+  mistralvibe: new MistralVibeExecutor(),
+  mv: new MistralVibeExecutor(), // Alias for mistralvibe
+  "mistral-vibe": new MistralVibeExecutor(), // Alias for mistralvibe
+  minimaxapi: new MinimaxApiExecutor(),
+  mma: new MinimaxApiExecutor(), // Alias for minimaxapi
+  mavis: new MinimaxApiExecutor(), // Alias for minimaxapi
 };
 
 const defaultCache = new Map();
@@ -141,3 +149,5 @@ export { default as TraeExecutor } from "./trae.js";
 export { default as ZedExecutor } from "./zed.js";
 export { default as WindsurfExecutor } from "./windsurf.js";
 export { DevinCliExecutor } from "./devin-cli.js";
+export { MistralVibeExecutor } from "./mistralvibe.js";
+export { MinimaxApiExecutor } from "./minimaxapi.js";

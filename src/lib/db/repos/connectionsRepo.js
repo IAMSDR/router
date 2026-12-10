@@ -259,6 +259,78 @@ export async function createProviderConnection(data) {
   return result;
 }
 
+/**
+ * Insert many apikey connections inside ONE SQLite transaction.
+ * Eliminates O(N) HTTP + transaction overhead for large pool imports.
+ * Name collisions follow createProviderConnection semantics: skip by
+ * default, overwrite only with allowOverwrite (#4311).
+ */
+export async function createProviderConnectionsBulk(provider, items, { allowOverwrite = false } = {}) {
+  const db = await getAdapter();
+  const now = new Date().toISOString();
+  const created = [];
+  const skipped = [];
+
+  db.transaction(() => {
+    const existingRows = db.all(
+      `SELECT id, name, authType, data, createdAt FROM providerConnections WHERE provider = ?`,
+      [provider]
+    );
+    const byName = new Map();
+    let maxPriority = 0;
+
+    for (const row of existingRows) {
+      if (row.name && row.authType === "apikey") byName.set(String(row.name).toLowerCase(), row);
+      const parsed = parseJson(row.data, {});
+      if (typeof parsed?.priority === "number" && parsed.priority > maxPriority) {
+        maxPriority = parsed.priority;
+      }
+    }
+    const maxRow = db.get(`SELECT MAX(priority) AS m FROM providerConnections WHERE provider = ?`, [provider]);
+    if ((maxRow?.m || 0) > maxPriority) maxPriority = maxRow.m;
+
+    for (const item of Array.isArray(items) ? items : []) {
+      const apiKey = typeof item?.apiKey === "string" ? item.apiKey.trim() : "";
+      const name = typeof item?.name === "string" ? item.name.trim() : "";
+      if (!apiKey || !name) {
+        skipped.push({ name: name || "(empty)", reason: "missing_fields" });
+        continue;
+      }
+
+      const lower = name.toLowerCase();
+      const hit = byName.get(lower);
+      if (hit && !allowOverwrite) {
+        skipped.push({ name, reason: "duplicate_name" });
+        continue;
+      }
+
+      maxPriority += 1;
+      const conn = {
+        id: hit ? hit.id : uuidv4(),
+        provider,
+        authType: item.authType || "apikey",
+        name,
+        apiKey,
+        priority: Number(item.priority) || maxPriority,
+        isActive: item.isActive !== undefined ? item.isActive : true,
+        testStatus: item.testStatus || "unknown",
+        createdAt: hit?.createdAt || now,
+        updatedAt: now,
+      };
+      if (item.providerSpecificData && Object.keys(item.providerSpecificData).length > 0) {
+        conn.providerSpecificData = item.providerSpecificData;
+      }
+      if (item.email) conn.email = item.email;
+
+      upsert(db, conn);
+      byName.set(lower, { id: conn.id, name: conn.name, authType: conn.authType, data: "{}", createdAt: conn.createdAt });
+      created.push(conn);
+    }
+  });
+
+  return { createdCount: created.length, skippedCount: skipped.length, created, skipped };
+}
+
 // Critical: OAuth refresh token race — atomic merge inside transaction
 export async function updateProviderConnection(id, data) {
   const db = await getAdapter();

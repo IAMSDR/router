@@ -6,6 +6,13 @@ import { promisify } from "util";
 import fs from "fs/promises";
 import path from "path";
 import os from "os";
+import {
+  OPENCODE_ANTHROPIC_PROVIDER,
+  OPENCODE_OPENAI_PROVIDER,
+  isAnthropicNativeModel,
+  stripOpenCodeProviderPrefix,
+  toOpenCodeModelRef,
+} from "@/shared/utils/opencodeConfig";
 
 const execAsync = promisify(exec);
 
@@ -59,16 +66,18 @@ const readSettings = async () => {
 // Check if settings has 9Router config
 const has9RouterConfig = (settings) => {
   if (!settings || !settings.models || !settings.models.providers) return false;
-  return !!settings.models.providers["9router"];
+  return !!(settings.models.providers[OPENCODE_OPENAI_PROVIDER] || settings.models.providers[OPENCODE_ANTHROPIC_PROVIDER]);
 };
 
-// Read per-agent models.json and return current model id (without "9router/" prefix)
+// Read per-agent models.json and return current model id (without "9router/" or "9router-anthropic/" prefix)
 const readAgentModel = async (agentDir) => {
   try {
     const modelsPath = path.join(agentDir, "models.json");
     const content = await fs.readFile(modelsPath, "utf-8");
     const data = JSON.parse(content);
-    const models = data?.providers?.["9router"]?.models;
+    const models =
+      data?.providers?.[OPENCODE_ANTHROPIC_PROVIDER]?.models ||
+      data?.providers?.[OPENCODE_OPENAI_PROVIDER]?.models;
     return models?.[0]?.id || null;
   } catch {
     return null;
@@ -114,7 +123,7 @@ export async function GET() {
   }
 }
 
-// Write per-agent models.json
+// Write per-agent models.json using native Anthropic protocol for Claude-format providers
 const writeAgentModels = async (agentDir, model, baseUrl, apiKey) => {
   await fs.mkdir(agentDir, { recursive: true });
   const modelsPath = path.join(agentDir, "models.json");
@@ -125,11 +134,16 @@ const writeAgentModels = async (agentDir, model, baseUrl, apiKey) => {
   } catch { /* No existing */ }
 
   if (!existing.providers) existing.providers = {};
-  existing.providers["9router"] = {
+  const cleanModel = stripOpenCodeProviderPrefix(model);
+  const isAnthropic = isAnthropicNativeModel(cleanModel);
+  const targetKey = isAnthropic ? OPENCODE_ANTHROPIC_PROVIDER : OPENCODE_OPENAI_PROVIDER;
+  const staleKey = isAnthropic ? OPENCODE_OPENAI_PROVIDER : OPENCODE_ANTHROPIC_PROVIDER;
+  delete existing.providers[staleKey];
+  existing.providers[targetKey] = {
     baseUrl,
     apiKey: apiKey || "your_api_key",
-    api: "openai-completions",
-    models: [{ id: model, name: model.split("/").pop() || model }],
+    api: isAnthropic ? "anthropic-messages" : "openai-completions",
+    models: [{ id: cleanModel, name: cleanModel.split("/").pop() || cleanModel }],
   };
   await fs.writeFile(modelsPath, JSON.stringify(existing, null, 2));
 };
@@ -163,30 +177,32 @@ export async function POST(request) {
     if (!settings.models.providers) settings.models.providers = {};
 
     const normalizedBaseUrl = baseUrl.endsWith("/v1") ? baseUrl : `${baseUrl}/v1`;
-    const fullModelId = `9router/${model}`;
+    const cleanPrimary = stripOpenCodeProviderPrefix(model);
+    const fullModelId = toOpenCodeModelRef(cleanPrimary);
 
-    // Remove all old 9router/* entries from agents.defaults.models
+    // Remove all old 9router/* and 9router-anthropic/* entries from agents.defaults.models
     Object.keys(settings.agents.defaults.models)
-      .filter((k) => k.startsWith("9router/"))
+      .filter((k) => k.startsWith(`${OPENCODE_OPENAI_PROVIDER}/`) || k.startsWith(`${OPENCODE_ANTHROPIC_PROVIDER}/`))
       .forEach((k) => { delete settings.agents.defaults.models[k]; });
 
     // Update default model
     settings.agents.defaults.model.primary = fullModelId;
 
     // Collect all unique models (default + per-agent)
-    const allModelIds = new Set([model]);
-    Object.values(agentModels).forEach((m) => { if (m) allModelIds.add(m); });
+    const allModelIds = new Set([cleanPrimary]);
+    Object.values(agentModels).forEach((m) => { if (m) allModelIds.add(stripOpenCodeProviderPrefix(m)); });
 
     // Add fresh 9router models to allowlist
     allModelIds.forEach((m) => {
-      settings.agents.defaults.models[`9router/${m}`] = {};
+      settings.agents.defaults.models[toOpenCodeModelRef(m)] = {};
     });
 
     // Remove old 9router model from each agent in agents.list. The
     // model field may be a plain string or `{ primary, fallbacks }`.
     if (settings.agents.list) {
       settings.agents.list = settings.agents.list.map((agent) => {
-        if (resolveAgentModel(agent.model).startsWith("9router/")) {
+        const resolved = resolveAgentModel(agent.model);
+        if (resolved.startsWith(`${OPENCODE_OPENAI_PROVIDER}/`) || resolved.startsWith(`${OPENCODE_ANTHROPIC_PROVIDER}/`)) {
           const { model: _, ...rest } = agent;
           return rest;
         }
@@ -194,19 +210,38 @@ export async function POST(request) {
       });
     }
 
-    // Update models.providers.9router with all models
-    settings.models.providers["9router"] = {
-      baseUrl: normalizedBaseUrl,
-      apiKey: apiKey || "your_api_key",
-      api: "openai-completions",
-      models: [...allModelIds].map((m) => ({ id: m, name: m.split("/").pop() || m })),
-    };
+    // Split Anthropic-native models (minimaxapi, claude, ...) onto native anthropic-messages
+    // and OpenAI-native models (mistralvibe, ...) onto openai-completions.
+    const anthropicModels = [...allModelIds].filter((m) => isAnthropicNativeModel(m));
+    const openaiModels = [...allModelIds].filter((m) => !isAnthropicNativeModel(m));
+
+    if (openaiModels.length > 0) {
+      settings.models.providers[OPENCODE_OPENAI_PROVIDER] = {
+        baseUrl: normalizedBaseUrl,
+        apiKey: apiKey || "your_api_key",
+        api: "openai-completions",
+        models: openaiModels.map((m) => ({ id: m, name: m.split("/").pop() || m })),
+      };
+    } else {
+      delete settings.models.providers[OPENCODE_OPENAI_PROVIDER];
+    }
+
+    if (anthropicModels.length > 0) {
+      settings.models.providers[OPENCODE_ANTHROPIC_PROVIDER] = {
+        baseUrl: normalizedBaseUrl,
+        apiKey: apiKey || "your_api_key",
+        api: "anthropic-messages",
+        models: anthropicModels.map((m) => ({ id: m, name: m.split("/").pop() || m })),
+      };
+    } else {
+      delete settings.models.providers[OPENCODE_ANTHROPIC_PROVIDER];
+    }
 
     // Set per-agent model in agents.list and write models.json
     if (settings.agents.list) {
       settings.agents.list = settings.agents.list.map((agent) => {
         const agentModel = agentModels[agent.id];
-        if (agentModel) return { ...agent, model: `9router/${agentModel}` };
+        if (agentModel) return { ...agent, model: toOpenCodeModelRef(agentModel) };
         return agent;
       });
 
@@ -215,7 +250,7 @@ export async function POST(request) {
         settings.agents.list.map(async (agent) => {
           if (!agent.agentDir) return;
           const agentModel = agentModels[agent.id];
-          const modelToWrite = agentModel || model; // fallback to default
+          const modelToWrite = agentModel || cleanPrimary; // fallback to default
           await writeAgentModels(agent.agentDir, modelToWrite, normalizedBaseUrl, apiKey);
         })
       );
@@ -254,9 +289,10 @@ export async function DELETE() {
       throw error;
     }
 
-    // Remove 9Router from models.providers
+    // Remove 9Router & 9router-anthropic from models.providers
     if (settings.models && settings.models.providers) {
-      delete settings.models.providers["9router"];
+      delete settings.models.providers[OPENCODE_OPENAI_PROVIDER];
+      delete settings.models.providers[OPENCODE_ANTHROPIC_PROVIDER];
       
       // Remove providers object if empty
       if (Object.keys(settings.models.providers).length === 0) {
@@ -264,9 +300,11 @@ export async function DELETE() {
       }
     }
 
-    // Remove 9router models from agents.defaults.models allowlist
+    // Remove 9router & 9router-anthropic models from agents.defaults.models allowlist
     if (settings.agents?.defaults?.models) {
-      const keysToRemove = Object.keys(settings.agents.defaults.models).filter((k) => k.startsWith("9router/"));
+      const keysToRemove = Object.keys(settings.agents.defaults.models).filter(
+        (k) => k.startsWith(`${OPENCODE_OPENAI_PROVIDER}/`) || k.startsWith(`${OPENCODE_ANTHROPIC_PROVIDER}/`)
+      );
       for (const key of keysToRemove) {
         delete settings.agents.defaults.models[key];
       }
@@ -276,7 +314,8 @@ export async function DELETE() {
     }
 
     // Reset agents.defaults.model.primary if it uses 9router
-    if (settings.agents?.defaults?.model?.primary?.startsWith("9router/")) {
+    const primary = settings.agents?.defaults?.model?.primary || "";
+    if (primary.startsWith(`${OPENCODE_OPENAI_PROVIDER}/`) || primary.startsWith(`${OPENCODE_ANTHROPIC_PROVIDER}/`)) {
       delete settings.agents.defaults.model.primary;
     }
 
