@@ -248,6 +248,7 @@ Renumber history (the fork's alias moves up as upstream claims numbers):
 | v0.5.86 | `bedrock` → `p125` | `p124` = `qoder-cn` |
 | v0.5.119 | `oc-bedrock` → `p156` | `p154` = `sensenova-intl`, `p155` = `synthetic` |
 | v0.5.123 | `oc-bedrock` → `p159` | `p156` = `opendesign-go`, `p157` = `deeprelay`, `p158` = `qwencloud` |
+| v0.6.2 | `oc-bedrock` → `p162` | `p159` = `desearch`, `p160` = `google-ai-plan`, `p161` = `chatgpt` |
 
 After renumbering, verify the module still loads and the provider list has no
 duplicate ids:

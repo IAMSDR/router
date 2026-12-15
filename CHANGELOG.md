@@ -1,3 +1,8 @@
+# v0.2.13 (2026-12-15)
+
+## Upstream sync
+- **Upstream sync**: merged 9router upstream `v0.6.2` (`467e8ed7`) onto the fork; baseline was upstream `v0.5.128` (`1f3117cd`). 68 upstream commits, 312 files. Highlights arriving with the sync: new ChatGPT plan provider, Google AI Plan (`google-ai-plan`) with DPoP-bound OAuth, Claude TLS fingerprint replay, Cursor AgentService proxying, Desearch search provider, per-key USD/token limits + expiry (`401 key_expired` / `429 quota_exceeded`), Codex failover-safe queueing and GPT 6.3 Astra, Kiro reasoning-effort translation, Ollama UTF-8 chunk fix, Antigravity project onboarding, MiniMax live model discovery + M4, xAI TTS/STT, responses idle timeout, and the liquid-glass dashboard restyle. The fork's per-API-key access policies (Expiry → Policy → Upstream limit → Fork quota order), capability overrides (guard re-verified above every early return), Cf Router discovery and quota summary, `oc-bedrock` (renumbered `p159 → p162` for `desearch`/`google-ai-plan`/`chatgpt`), `mistralvibe` (kept alongside upstream's thin `mistral` shim) + `minimaxapi`, disabled free/no-auth providers, dashboard Chat page, proxy-pool custom relay, and the Antigravity 403 strike-backoff are all preserved. See the upstream sections below for the detailed feature/fix list.
+
 # v0.2.12 (2026-12-10)
 
 ## Features & Improvements
