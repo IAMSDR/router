@@ -16,6 +16,11 @@ export async function register() {
     const { initApiKeyPolicies } = await import("@/lib/db");
     await initApiKeyPolicies().catch(() => {});
 
+    // Server-only: the caps a user declared for a custom model live in the
+    // database; handed to capabilities.js the same way.
+    const { installCustomCapsSource } = await import("open-sse/providers/customCapsOverride.js");
+    await installCustomCapsSource();
+
     const { startModelCatalogSync } = await import("@/lib/modelCatalog/sync.js");
     startModelCatalogSync();
   }

@@ -12,11 +12,11 @@ export function toProviderConnectionResponse(connection) {
   }
 
   // Credentials that live inside providerSpecificData must never reach the client.
-  const { sessionToken, opendesignControlKey, sessionCookie, ...providerSpecificData } = connection.providerSpecificData;
+  const { sessionToken, opendesignControlKey, sessionCookie, dpopJwk, ...providerSpecificData } = connection.providerSpecificData;
   if (sessionCookie !== undefined) {
     providerSpecificData.hasSessionCookie = typeof sessionCookie === "string" && sessionCookie.trim().length > 0;
   }
-  if (!usesAwsCredentialForm(connection.provider) && opendesignControlKey === undefined && sessionCookie === undefined) {
+  if (!usesAwsCredentialForm(connection.provider) && opendesignControlKey === undefined && sessionCookie === undefined && dpopJwk === undefined) {
     return safe;
   }
 

@@ -128,7 +128,35 @@ function allocateUniqueName(used, baseName, preferExact = false) {
 }
 
 /**
- * Plan a bulk add: parse lines, assign collision-free names.
+ * Smallest free "<base> <n>" not present in `used` (lowercased names).
+ * @param {string} base
+ * @param {Set<string>} used
+ * @returns {string}
+ */
+function nextFreeName(base, used) {
+  let idx = 1;
+  for (;;) {
+    const name = `${base} ${idx}`;
+    if (!used.has(name.toLowerCase())) return name;
+    idx += 1;
+  }
+}
+
+/**
+ * Default connection name for a single add, based on the provider name and
+ * the indexes already used by saved connections (same rule as bulk add).
+ * @param {string} base provider display name
+ * @param {string[]|null|undefined} existingNames
+ * @returns {string}
+ */
+export function nextConnectionName(base, existingNames) {
+  const safeExisting = Array.isArray(existingNames) ? existingNames : [];
+  const used = new Set(safeExisting.map((n) => (typeof n === "string" ? n.toLowerCase() : "")));
+  return nextFreeName(base?.trim() || "Key", used);
+}
+
+/**
+ * Plan a bulk add: parse lines, assign collision-free "<base> <n>" names.
  *
  * @param {string[]} lines raw paste lines
  * @param {string[]|null|undefined} existingNames connection names already saved

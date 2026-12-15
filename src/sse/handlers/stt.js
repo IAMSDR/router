@@ -107,11 +107,14 @@ async function runSttFallback(formData, provider, model, request) {
 
   // Credentialed — fallback loop
   const excludeConnectionIds = new Set();
+  const isXai = provider === "xai";
   let lastError = null;
   let lastStatus = null;
 
   while (true) {
-    let credentials = await getProviderCredentials(provider, excludeConnectionIds, model);
+    let credentials = isXai
+      ? await getProviderCredentials(provider, excludeConnectionIds, model, { authType: "apikey" })
+      : await getProviderCredentials(provider, excludeConnectionIds, model);
 
     if (!credentials || credentials.allRateLimited) {
       if (credentials?.allRateLimited) {
@@ -133,6 +136,7 @@ async function runSttFallback(formData, provider, model, request) {
         ? await resolveConnectionProxyConfig(credentials._connection?.providerSpecificData || credentials.providerSpecificData)
         : undefined;
       const args = { provider, model, formData, credentials, sttConfig: AI_PROVIDERS[provider]?.sttConfig, transport: modelTransport, signal: request.signal, proxyOptions };
+      if (isXai) args.proxyOptions = await resolveConnectionProxyConfig(credentials._connection?.providerSpecificData || credentials.providerSpecificData);
       result = await handleSttCore(args);
       if (isCodex && result.status === 401 && credentials.refreshToken && !request.signal.aborted) {
         const previous = credentials.accessToken;
@@ -150,6 +154,10 @@ async function runSttFallback(formData, provider, model, request) {
     if (request.signal.aborted) return errorResponse(504, "Transcription cancelled");
     // Bad audio / unsupported parameters are client errors, not broken accounts.
     if (provider === "codex" && [400, 413, 504].includes(result.status)) {
+      return result.response || errorResponse(result.status, result.error);
+    }
+
+    if (isXai && [400, 413, 415, 422, 504].includes(result.status)) {
       return result.response || errorResponse(result.status, result.error);
     }
 

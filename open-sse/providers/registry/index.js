@@ -140,7 +140,8 @@ import p136 from "./bedrock.js";
 import p137 from "./bedrock-xai.js";
 import p138 from "./nous.js";
 // Fork addition: renumbered from p156 when upstream claimed p156-p158 (v0.5.123).
-import p159 from "./oc-bedrock.js";
+// Renumbered to p162 for v0.6.2 (upstream claimed p159-p161 for desearch/google-ai-plan/chatgpt).
+import p162 from "./oc-bedrock.js";
 import p140 from "./deepseek-web.js";
 import p143 from "./gemini-web.js";
 import p144 from "./muse-web.js";
@@ -159,6 +160,9 @@ import cfrouter from "./cfrouter.js";
 // Zip additions: Mistral Vibe + Minimax Api (named bindings, same fork pattern as cfrouter).
 import mistralvibe from "./mistralvibe.js";
 import minimaxapi from "./minimaxapi.js";
+import p159 from "./desearch.js";
+import p160 from "./google-ai-plan.js";
+import p161 from "./chatgpt.js";
 export default [
   p0,
   p1,
@@ -311,8 +315,11 @@ export default [
   p156,
   p157,
   p158,
-  p159,
+  p162,
   cfrouter,
   mistralvibe,
   minimaxapi,
+  p159,
+  p160,
+  p161,
 ];

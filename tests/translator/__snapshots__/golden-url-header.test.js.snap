@@ -351,6 +351,28 @@ exports[`GOLDEN buildHeaders (default executor providers) > cfrouter → headers
 }
 `;
 
+exports[`GOLDEN buildHeaders (default executor providers) > chatgpt → headers (apiKey / oauth) 1`] = `
+{
+  "apiKey": {
+    "Accept": "text/event-stream",
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "9Router",
+  },
+  "nonStream": {
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "9Router",
+  },
+  "oauth": {
+    "Accept": "text/event-stream",
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "9Router",
+  },
+}
+`;
+
 exports[`GOLDEN buildHeaders (default executor providers) > chatgpt-web → headers (apiKey / oauth) 1`] = `
 {
   "apiKey": {
@@ -454,10 +476,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > cline → headers (a
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.2.9",
+    "User-Agent": "9Router/0.2.12",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.2.9",
-    "X-CORE-VERSION": "0.2.9",
+    "X-CLIENT-VERSION": "0.2.12",
+    "X-CORE-VERSION": "0.2.12",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v24.20.0",
@@ -467,10 +489,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > cline → headers (a
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.2.9",
+    "User-Agent": "9Router/0.2.12",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.2.9",
-    "X-CORE-VERSION": "0.2.9",
+    "X-CLIENT-VERSION": "0.2.12",
+    "X-CORE-VERSION": "0.2.12",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v24.20.0",
@@ -481,10 +503,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > cline → headers (a
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.2.9",
+    "User-Agent": "9Router/0.2.12",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.2.9",
-    "X-CORE-VERSION": "0.2.9",
+    "X-CLIENT-VERSION": "0.2.12",
+    "X-CORE-VERSION": "0.2.12",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v24.20.0",
@@ -500,10 +522,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > clinepass → header
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.2.9",
+    "User-Agent": "9Router/0.2.12",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.2.9",
-    "X-CORE-VERSION": "0.2.9",
+    "X-CLIENT-VERSION": "0.2.12",
+    "X-CORE-VERSION": "0.2.12",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v24.20.0",
@@ -513,10 +535,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > clinepass → header
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.2.9",
+    "User-Agent": "9Router/0.2.12",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.2.9",
-    "X-CORE-VERSION": "0.2.9",
+    "X-CLIENT-VERSION": "0.2.12",
+    "X-CORE-VERSION": "0.2.12",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v24.20.0",
@@ -527,10 +549,10 @@ exports[`GOLDEN buildHeaders (default executor providers) > clinepass → header
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "HTTP-Referer": "https://cline.bot",
-    "User-Agent": "9Router/0.2.9",
+    "User-Agent": "9Router/0.2.12",
     "X-CLIENT-TYPE": "9router",
-    "X-CLIENT-VERSION": "0.2.9",
-    "X-CORE-VERSION": "0.2.9",
+    "X-CLIENT-VERSION": "0.2.12",
+    "X-CORE-VERSION": "0.2.12",
     "X-IS-MULTIROOT": "false",
     "X-PLATFORM": "linux",
     "X-PLATFORM-VERSION": "v24.20.0",
@@ -565,13 +587,13 @@ exports[`GOLDEN buildHeaders (default executor providers) > codebuddy-cn → hea
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "User-Agent": "CLI/2.108.1 CodeBuddy/2.108.1",
-    "X-Conversation-ID": "769e7599-d52f-40c8-9435-19c56f47e646",
-    "X-Conversation-Message-ID": "a12d0245-a5ee-4b81-853b-487bbef5d70d",
-    "X-Conversation-Request-ID": "a12d0245-a5ee-4b81-853b-487bbef5d70d",
+    "X-Conversation-ID": "871310f1-a32d-42ad-897f-01438ae83b04",
+    "X-Conversation-Message-ID": "626fba1c-e032-45ef-8ff3-ca46e3ad0d09",
+    "X-Conversation-Request-ID": "626fba1c-e032-45ef-8ff3-ca46e3ad0d09",
     "X-IDE-Name": "CLI",
     "X-IDE-Type": "CLI",
     "X-Product": "SaaS",
-    "X-Request-ID": "a12d0245-a5ee-4b81-853b-487bbef5d70d",
+    "X-Request-ID": "626fba1c-e032-45ef-8ff3-ca46e3ad0d09",
     "x-codebuddy-request": "1",
     "x-requested-with": "XMLHttpRequest",
   },
@@ -579,13 +601,13 @@ exports[`GOLDEN buildHeaders (default executor providers) > codebuddy-cn → hea
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "User-Agent": "CLI/2.108.1 CodeBuddy/2.108.1",
-    "X-Conversation-ID": "e8279880-9493-4596-b048-83d53f28eedd",
-    "X-Conversation-Message-ID": "f0cf2ddb-0fdb-4b79-93a9-e21472554bec",
-    "X-Conversation-Request-ID": "f0cf2ddb-0fdb-4b79-93a9-e21472554bec",
+    "X-Conversation-ID": "044a3a3c-c2ba-4c2d-8158-070a270f1ef9",
+    "X-Conversation-Message-ID": "dbd05de0-a029-47aa-bc3e-c935697dc25c",
+    "X-Conversation-Request-ID": "dbd05de0-a029-47aa-bc3e-c935697dc25c",
     "X-IDE-Name": "CLI",
     "X-IDE-Type": "CLI",
     "X-Product": "SaaS",
-    "X-Request-ID": "f0cf2ddb-0fdb-4b79-93a9-e21472554bec",
+    "X-Request-ID": "dbd05de0-a029-47aa-bc3e-c935697dc25c",
     "x-codebuddy-request": "1",
     "x-requested-with": "XMLHttpRequest",
   },
@@ -594,13 +616,13 @@ exports[`GOLDEN buildHeaders (default executor providers) > codebuddy-cn → hea
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "User-Agent": "CLI/2.108.1 CodeBuddy/2.108.1",
-    "X-Conversation-ID": "8bfa4d85-df0d-4587-9f27-64e92761464e",
-    "X-Conversation-Message-ID": "09392882-431c-4e5e-bdfb-cc75c09b9f2f",
-    "X-Conversation-Request-ID": "09392882-431c-4e5e-bdfb-cc75c09b9f2f",
+    "X-Conversation-ID": "4ec59778-f35b-4883-a691-7cf4890ba936",
+    "X-Conversation-Message-ID": "e1fc3415-97e2-4604-b9bf-de11c5f15117",
+    "X-Conversation-Request-ID": "e1fc3415-97e2-4604-b9bf-de11c5f15117",
     "X-IDE-Name": "CLI",
     "X-IDE-Type": "CLI",
     "X-Product": "SaaS",
-    "X-Request-ID": "09392882-431c-4e5e-bdfb-cc75c09b9f2f",
+    "X-Request-ID": "e1fc3415-97e2-4604-b9bf-de11c5f15117",
     "x-codebuddy-request": "1",
     "x-requested-with": "XMLHttpRequest",
   },
@@ -614,13 +636,13 @@ exports[`GOLDEN buildHeaders (default executor providers) > codebuddy-intl → h
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "User-Agent": "IDE/2.108.1 CodeBuddy/2.108.1",
-    "X-Conversation-ID": "3344ff80-e7f1-4ddd-b26f-ced942cdfc46",
-    "X-Conversation-Message-ID": "a27551d4-c313-4bd0-831d-d762b97aa8c7",
-    "X-Conversation-Request-ID": "a27551d4-c313-4bd0-831d-d762b97aa8c7",
+    "X-Conversation-ID": "5499f916-59ec-460a-8588-da181317d490",
+    "X-Conversation-Message-ID": "c87238e3-6424-4bdd-88dc-9e718f88f05e",
+    "X-Conversation-Request-ID": "c87238e3-6424-4bdd-88dc-9e718f88f05e",
     "X-IDE-Name": "IDE",
     "X-IDE-Type": "IDE",
     "X-Product": "SaaS",
-    "X-Request-ID": "a27551d4-c313-4bd0-831d-d762b97aa8c7",
+    "X-Request-ID": "c87238e3-6424-4bdd-88dc-9e718f88f05e",
     "x-codebuddy-request": "1",
     "x-requested-with": "XMLHttpRequest",
   },
@@ -628,13 +650,13 @@ exports[`GOLDEN buildHeaders (default executor providers) > codebuddy-intl → h
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "User-Agent": "IDE/2.108.1 CodeBuddy/2.108.1",
-    "X-Conversation-ID": "cb87efbc-7f02-47bc-9837-cab43e209449",
-    "X-Conversation-Message-ID": "b784d4d8-c272-4006-8784-5371aacaad9f",
-    "X-Conversation-Request-ID": "b784d4d8-c272-4006-8784-5371aacaad9f",
+    "X-Conversation-ID": "97cfb294-67ca-446c-8993-e54092de4091",
+    "X-Conversation-Message-ID": "01ce24a5-a377-4989-8543-567c01c557d0",
+    "X-Conversation-Request-ID": "01ce24a5-a377-4989-8543-567c01c557d0",
     "X-IDE-Name": "IDE",
     "X-IDE-Type": "IDE",
     "X-Product": "SaaS",
-    "X-Request-ID": "b784d4d8-c272-4006-8784-5371aacaad9f",
+    "X-Request-ID": "01ce24a5-a377-4989-8543-567c01c557d0",
     "x-codebuddy-request": "1",
     "x-requested-with": "XMLHttpRequest",
   },
@@ -643,13 +665,13 @@ exports[`GOLDEN buildHeaders (default executor providers) > codebuddy-intl → h
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "User-Agent": "IDE/2.108.1 CodeBuddy/2.108.1",
-    "X-Conversation-ID": "eaf17a9b-8c25-4a1d-a94c-bd79c94ac30e",
-    "X-Conversation-Message-ID": "5f37f669-868f-42a1-a784-46d6dce8c064",
-    "X-Conversation-Request-ID": "5f37f669-868f-42a1-a784-46d6dce8c064",
+    "X-Conversation-ID": "fdd2d41e-a854-4126-a426-e9d729b2293b",
+    "X-Conversation-Message-ID": "1bf663ed-b166-46eb-9fee-fd2024215254",
+    "X-Conversation-Request-ID": "1bf663ed-b166-46eb-9fee-fd2024215254",
     "X-IDE-Name": "IDE",
     "X-IDE-Type": "IDE",
     "X-Product": "SaaS",
-    "X-Request-ID": "5f37f669-868f-42a1-a784-46d6dce8c064",
+    "X-Request-ID": "1bf663ed-b166-46eb-9fee-fd2024215254",
     "x-codebuddy-request": "1",
     "x-requested-with": "XMLHttpRequest",
   },
@@ -909,6 +931,28 @@ exports[`GOLDEN buildHeaders (default executor providers) > glm-cn → headers (
 }
 `;
 
+exports[`GOLDEN buildHeaders (default executor providers) > google-ai-plan → headers (apiKey / oauth) 1`] = `
+{
+  "apiKey": {
+    "Accept": "text/event-stream",
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "opencode/2.5.1",
+  },
+  "nonStream": {
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "opencode/2.5.1",
+  },
+  "oauth": {
+    "Accept": "text/event-stream",
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "opencode/2.5.1",
+  },
+}
+`;
+
 exports[`GOLDEN buildHeaders (default executor providers) > grok-cli → headers (apiKey / oauth) 1`] = `
 {
   "apiKey": {
@@ -1046,7 +1090,7 @@ exports[`GOLDEN buildHeaders (default executor providers) > kimi → headers (ap
     "X-Msh-Device-Model": "Linux x64",
     "X-Msh-Device-Name": "<VOLATILE>",
     "X-Msh-Platform": "9router",
-    "X-Msh-Version": "0.2.9",
+    "X-Msh-Version": "0.2.12",
     "x-api-key": "<CRED>",
   },
   "nonStream": {
@@ -1057,7 +1101,7 @@ exports[`GOLDEN buildHeaders (default executor providers) > kimi → headers (ap
     "X-Msh-Device-Model": "Linux x64",
     "X-Msh-Device-Name": "<VOLATILE>",
     "X-Msh-Platform": "9router",
-    "X-Msh-Version": "0.2.9",
+    "X-Msh-Version": "0.2.12",
     "x-api-key": "<CRED>",
   },
   "oauth": {
@@ -1069,7 +1113,7 @@ exports[`GOLDEN buildHeaders (default executor providers) > kimi → headers (ap
     "X-Msh-Device-Model": "Linux x64",
     "X-Msh-Device-Name": "<VOLATILE>",
     "X-Msh-Platform": "9router",
-    "X-Msh-Version": "0.2.9",
+    "X-Msh-Version": "0.2.12",
     "x-api-key": "<CRED>",
   },
 }
@@ -2123,6 +2167,13 @@ exports[`GOLDEN buildUrl (default executor providers) > cfrouter → url (stream
 }
 `;
 
+exports[`GOLDEN buildUrl (default executor providers) > chatgpt → url (stream + non-stream) 1`] = `
+{
+  "nonStream": "https://api.openai.com/v1/responses",
+  "stream": "https://api.openai.com/v1/responses",
+}
+`;
+
 exports[`GOLDEN buildUrl (default executor providers) > chatgpt-web → url (stream + non-stream) 1`] = `
 {
   "nonStream": "https://chatgpt.com",
@@ -2267,6 +2318,13 @@ exports[`GOLDEN buildUrl (default executor providers) > glm-cn → url (stream +
 {
   "nonStream": "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions",
   "stream": "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions",
+}
+`;
+
+exports[`GOLDEN buildUrl (default executor providers) > google-ai-plan → url (stream + non-stream) 1`] = `
+{
+  "nonStream": "https://generativelanguage.googleapis.com/v1beta/test-model:generateContent",
+  "stream": "https://generativelanguage.googleapis.com/v1beta/test-model:streamGenerateContent?alt=sse",
 }
 `;
 

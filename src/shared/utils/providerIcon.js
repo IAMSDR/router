@@ -19,6 +19,7 @@ const ICON_ALIASES = {
   "chatgpt-web": "openai",
   // Mistral Vibe rides the Mistral brand mark
   mistralvibe: "mistral",
+  "chatgpt": "openai",
 };
 
 // Runtime only — first 404 remembers id for the whole session
