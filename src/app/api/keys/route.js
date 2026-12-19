@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getApiKeys, createApiKey } from "@/lib/localDb";
-import { getAllApiKeyPolicies } from "@/lib/db/repos/apiKeyPolicyRepo.js";
 import { getApiKeyPeriodUsage } from "@/lib/db/index.js";
 import { getConsistentMachineId } from "@/shared/utils/machineId";
 import { keyLimitStatus, validateKeyLimitInput } from "@/shared/utils/keyLimits.js";
@@ -11,17 +10,10 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const keys = await getApiKeys();
-    // Fork addition: annotate each key with whether it has an access policy so
-    // the dashboard can badge restricted keys without a request per row.
-    let policies = new Map();
-    try {
-      policies = await getAllApiKeyPolicies();
-    } catch { /* badge is best-effort */ }
     // Current-period usage for the dashboard meter; only keys with a limit/expiry.
     for (const k of keys) {
       const usage = k.limit ? await getApiKeyPeriodUsage(k.key, k.limit.reset) : null;
       k.limitStatus = keyLimitStatus(k, usage);
-      k.restricted = policies.has(k.id);
     }
     return NextResponse.json({ keys });
   } catch (error) {

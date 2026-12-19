@@ -67,8 +67,6 @@ const DEFAULT_SETTINGS = {
   pxpipeAutoInstall: true,
   pxpipeMinChars: 25000,
   pxpipeTimeoutMs: 15000,
-  // Fork addition: global kill switch for per-API-key access policies.
-  apiKeyPoliciesEnabled: true,
   // Per-provider user header overrides applied at dispatch: { [providerId]: { headers: {..} } }
   providerOverrides: {},
   // Providers that are disabled/stopped (useful for free tier / noAuth providers without connections)

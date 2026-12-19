@@ -15,9 +15,6 @@ import { updateProviderCredentials, checkAndRefreshToken } from "../services/tok
 
 const NO_AUTH_VIDEO_PROVIDERS = new Set(["veoaifree-web"]);
 import * as log from "../utils/logger.js";
-// Fork addition: per-API-key access policy enforcement (see docs/FORK.md).
-// Video is provider-addressed, so only the provider rule applies.
-import { guardRequest, withReleasedResponse, providerAliasesFor } from "../services/apiKeyPolicy/enforce.js";
 
 // Video generation is xAI-only today; requests without a provider prefix
 // (bare model id, or multipart bodies we deliberately don't parse) land here.
@@ -123,22 +120,12 @@ export async function handleVideoCreate(request, action) {
   if (resolved.error) return resolved.error;
   const { provider, model } = resolved;
 
-  // Per-key access control (upstream): the routed provider/model must be listed.
+  // Per-key access control: the routed provider/model must be listed. A body
+  // we cannot read a model from (multipart) is denied for restricted keys.
   const keyAccessDenied = await enforceKeyAccessResolved(
     await getKeyAccessContext(request), bodyInfo.parsed?.model ? String(bodyInfo.parsed.model) : "", provider, model
   );
   if (keyAccessDenied) return keyAccessDenied;
-  // Fork addition: per-key policy. Video is provider-addressed and poll GETs
-  // carry no model, so only the provider rule applies (create POST only).
-  const policyGuard = await guardRequest(request, {
-    modality: "video",
-    providerOnly: true,
-    modelStr: provider,
-    provider,
-    providerAliases: providerAliasesFor(provider),
-  });
-  if (policyGuard.response) return policyGuard.response;
-  const policyRelease = policyGuard.release;
 
   // Strip the provider prefix (e.g. "xai/grok-imagine-video") before forwarding;
   // otherwise forward the original bytes untouched.
@@ -150,14 +137,7 @@ export async function handleVideoCreate(request, action) {
   const preferredConnectionId = request.headers.get("x-connection-id") || null;
   const idempotencyKey = request.headers.get("idempotency-key") || null;
 
-  return withReleasedResponse(
-    runVideoCreate({ request, action, provider, model, forwardBody, bodyInfo, preferredConnectionId, idempotencyKey }),
-    policyRelease
-  );
-}
-
-async function runVideoCreate({ request, action, provider, model, forwardBody, bodyInfo, preferredConnectionId, idempotencyKey }) {
-  // noAuth providers — executor-driven generation, no credential needed (upstream)
+  // noAuth providers — executor-driven generation, no credential needed
   if (NO_AUTH_VIDEO_PROVIDERS.has(provider)) {
     const result = await handleVideoProxyCore({
       provider,

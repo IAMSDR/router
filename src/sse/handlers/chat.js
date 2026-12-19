@@ -27,8 +27,6 @@ import * as log from "../utils/logger.js";
 import { updateProviderCredentials, checkAndRefreshToken } from "../services/tokenRefresh.js";
 import { getProjectIdForConnection } from "open-sse/services/projectId.js";
 import { stripModelContextMarker } from "open-sse/utils/modelMarkers.js";
-// Fork addition: per-API-key access policy enforcement (see docs/FORK.md).
-import { guardRequest, guardCombo, withReleasedResponse, providerAliasesFor } from "../services/apiKeyPolicy/enforce.js";
 import { getKeyAccessContext, enforceKeyAccess, filterAdapterModels } from "../services/keyAccess.js";
 import { resolveSmartChoice } from "../services/systemoneRouter.js";
 import { detectClientTool } from "open-sse/utils/clientDetector.js";
@@ -83,7 +81,6 @@ export async function handleChat(request, clientRawRequest = null) {
   }
   const session = resolveSessionIdentity({ headers: clientRawRequest?.headers, body });
   const sessionId = session?.sessionId || null;
-  const requestState = { antigravity403: null };
 
   // Request summary is emitted as the unified "▶" line in chatCore (has fmt/thinking/account)
 
@@ -137,26 +134,9 @@ export async function handleChat(request, clientRawRequest = null) {
 
   const requiredCapabilities = detectRequiredCapabilities(body);
 
-  // Fork addition: per-key access policy. A combo name has no single provider,
-  // so combos are guarded separately (and their members filtered) below.
   // Check if model is a combo (has multiple models with fallback)
   const comboModels = await getComboModels(modelStr);
-  let policyRelease = () => {};
-  if (!comboModels) {
-    const guard = await guardRequest(request, { modality: "chat", modelStr });
-    if (guard.response) return guard.response;
-    policyRelease = guard.release;
-  }
   if (comboModels) {
-    const comboGuard = await guardCombo(request, { modality: "chat", comboName: modelStr, members: comboModels });
-    if (comboGuard.response) return comboGuard.response;
-    policyRelease = comboGuard.release || policyRelease;
-    if (comboGuard.members && comboGuard.members.length !== comboModels.length) {
-      // Hard-fail semantics: blocked members are removed so the fallback chain
-      // can never silently land on a disallowed provider/model.
-      comboModels.length = 0;
-      comboModels.push(...comboGuard.members);
-    }
     // Check for combo-specific strategy first, fallback to global
     const comboStrategies = settings.comboStrategies || {};
     const comboSpecificStrategy = comboStrategies[modelStr]?.fallbackStrategy;
@@ -166,7 +146,7 @@ export async function handleChat(request, clientRawRequest = null) {
 
     if (comboStrategy === "fusion") {
       log.info("CHAT", `Combo "${modelStr}" with ${comboModels.length} models (strategy: fusion)`);
-      return withReleasedResponse(handleFusionChat({
+      return handleFusionChat({
         body,
         models: comboModels,
         handleSingleModel: (b, m, isPanel) => {
@@ -175,23 +155,23 @@ export async function handleChat(request, clientRawRequest = null) {
             const { tools, tool_choice, ...cleanBody } = clientRawRequest.body || {};
             cleanRawReq = { ...clientRawRequest, body: cleanBody };
           }
-          return handleSingleModelChat(b, m, cleanRawReq, request, apiKey, null, requestState);
+          return handleSingleModelChat(b, m, cleanRawReq, request, apiKey);
         },
         log,
         comboName: modelStr,
         judgeModel: comboStrategies[modelStr]?.judgeModel,
         tuning: comboStrategies[modelStr]?.fusionTuning,
-      }), policyRelease);
+      });
     }
 
     const comboStickyLimit = settings.comboStickyRoundRobinLimit;
     const comboCfg = comboStrategies[modelStr] || {};
     log.info("CHAT", `Combo "${modelStr}" with ${augmentedModels.length} models (strategy: ${comboStrategy}, sticky: ${comboStickyLimit})`);
-    return withReleasedResponse(handleComboChat({
+    return handleComboChat({
       body,
       models: augmentedModels,
       handleSingleModel: withCapacityAdapterStripping(
-        (b, m) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey, null, requestState),
+        (b, m) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey),
         adapterAdded
       ),
       log,
@@ -210,7 +190,7 @@ export async function handleChat(request, clientRawRequest = null) {
             log,
           })
         : null,
-    }), policyRelease);
+    });
   }
 
   // Single model request — may still switch to a capacity-adapter model if the
@@ -219,26 +199,26 @@ export async function handleChat(request, clientRawRequest = null) {
   if (soloAugmented.length > 1) {
     const adapterAdded = soloAugmented.filter((m) => m !== modelStr);
     log.info("CHAT", `Capacity adapter for [${[...requiredCapabilities].join(",")}] on "${modelStr}" → trying ${soloAugmented.join(", ")}`);
-    return withReleasedResponse(handleComboChat({
+    return handleComboChat({
       body,
       models: soloAugmented,
       handleSingleModel: withCapacityAdapterStripping(
-        (b, m) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey, null, requestState),
+        (b, m) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey),
         adapterAdded
       ),
       log,
       comboName: modelStr,
       comboStrategy: getActiveAdapterStrategy(requiredCapabilities, settings)
-    }), policyRelease);
+    });
   }
 
-  return withReleasedResponse(handleSingleModelChat(body, modelStr, clientRawRequest, request, apiKey, contextMarker ? `${modelStr.slice(modelStr.indexOf("/") + 1)}[${contextMarker}]` : null, requestState), policyRelease);
+  return handleSingleModelChat(body, modelStr, clientRawRequest, request, apiKey, contextMarker ? `${modelStr.slice(modelStr.indexOf("/") + 1)}[${contextMarker}]` : null);
 }
 
 /**
  * Handle single model chat request
  */
-async function handleSingleModelChat(body, modelStr, clientRawRequest = null, request = null, apiKey = null, requestedModel = null, requestState = null) {
+async function handleSingleModelChat(body, modelStr, clientRawRequest = null, request = null, apiKey = null, requestedModel = null) {
   const modelInfo = await getModelInfo(modelStr);
 
   // If provider is null, this might be a combo name - check and handle
@@ -268,7 +248,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
               const { tools, tool_choice, ...cleanBody } = clientRawRequest.body || {};
               cleanRawReq = { ...clientRawRequest, body: cleanBody };
             }
-            return handleSingleModelChat(b, m, cleanRawReq, request, apiKey, null, requestState);
+            return handleSingleModelChat(b, m, cleanRawReq, request, apiKey);
           },
           log,
           comboName: modelStr,
@@ -286,7 +266,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
         body,
         models: augmentedModels,
         handleSingleModel: withCapacityAdapterStripping(
-          (b, m) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey, null, requestState),
+          (b, m) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey),
           adapterAdded
         ),
         log,
@@ -312,23 +292,6 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
   }
 
   const { provider, model } = modelInfo;
-
-  // Fork addition: enforce the per-key policy against the RESOLVED provider and
-  // model. This catches (a) aliases resolving to a forbidden provider/model and
-  // (b) combo/capacity-adapter members that expand into a disallowed provider.
-  if (request) {
-    const memberGuard = await guardRequest(request, {
-      modality: "chat",
-      modelStr,
-      provider,
-      model,
-      providerAliases: providerAliasesFor(provider),
-      skipQuotas: true,
-    });
-    if (memberGuard.response) return memberGuard.response;
-  }
-
-  if (provider === "antigravity" && requestState?.antigravity403) return requestState.antigravity403.clone();
 
   // Routing shown in the unified "▶" line (client model → provider/model)
 
@@ -428,7 +391,6 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
 
     if (result.success) return result.response;
 
-    // Antigravity 403 is account/model backoff; do not override it with quota reset.
     // A request-scoped Claude failure (model-level 429, entitlement refusal,
     // transport error) belongs to this request. Rotating accounts or cooling
     // the credential down would evict a healthy connection.
@@ -436,6 +398,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       ? classifyClaudeError(result.status, result.error, result.response?.headers)
       : null;
     if (claudeError?.requestScoped) return result.response;
+
     // Antigravity 409/429: refresh live quota to get exact resetAt before locking
     let quotaResetMs = null;
     let resetsAtMs = result.resetsAtMs || claudeError?.resetsAtMs;
@@ -452,11 +415,6 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
     const shouldFallback = provider === "antigravity" && quotaResetMs
       ? true
       : (await markAccountUnavailable(credentials.connectionId, result.status, result.error, provider, model, resetsAtMs)).shouldFallback;
-
-    if (provider === "antigravity" && result.status === 403) {
-      requestState.antigravity403 = result.response.clone();
-      return result.response;
-    }
 
     if (shouldFallback) {
       log.warn("FALLBACK", `⇄ ACC:${credentials.connectionName} UNAVAILABLE (${result.status}) → NEXT ACCOUNT`);

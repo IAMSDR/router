@@ -10,8 +10,6 @@ import { errorResponse, unavailableResponse } from "open-sse/utils/error.js";
 import { HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
 import { AI_PROVIDERS } from "@/shared/constants/providers";
 import * as log from "../utils/logger.js";
-// Fork addition: per-API-key access policy enforcement (see docs/FORK.md).
-import { guardRequest, withReleasedResponse, providerAliasesFor } from "../services/apiKeyPolicy/enforce.js";
 import { checkAndRefreshToken } from "../services/tokenRefresh.js";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy.js";
 
@@ -73,21 +71,8 @@ export async function handleStt(request) {
 
   log.info("ROUTING", `Provider: ${provider}, Model: ${model}`);
 
-  // Fork addition: per-key access policy check against the resolved model.
-  // Runs first so denied keys fail fast with 403 before any transport/DB lookup.
-  const policyGuard = await guardRequest(request, {
-    modality: "stt",
-    modelStr,
-    provider,
-    model,
-    providerAliases: providerAliasesFor(provider),
-  });
-  if (policyGuard.response) return policyGuard.response;
-  const policyRelease = policyGuard.release;
-
-  // Fork addition: the fallback loop body runs policy-wrapped; `request` is
-  // threaded through for upstream's codex-abort/refresh handling.
-  return withReleasedResponse(runSttFallback(formData, provider, model, request), policyRelease);
+  // `request` is threaded through for upstream's codex-abort/refresh handling.
+  return runSttFallback(formData, provider, model, request);
 }
 
 async function runSttFallback(formData, provider, model, request) {

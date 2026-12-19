@@ -72,47 +72,30 @@ change is structural, e.g. a function split).
 
 ---
 
-## Feature: Per-API-key access policy
+## Removed: Per-API-key access policy (fork v0.2.14)
 
-Restrict what each API key may use — exact model / provider / combo lists (allow
-or deny mode) plus RPM, tokens-per-day and concurrency quotas. Denied requests
-**hard-fail** (403) and are stripped from combo fallback chains, so the gateway
-never silently routes around a restriction.
+The fork's per-API-key access-policy feature (allow/deny model/provider/combo
+lists plus RPM, tokens-per-day and concurrency quotas, enforced in
+`src/sse/services/apiKeyPolicy/enforce.js`) was **removed entirely** during the
+upstream v0.6.3 sync (2026-12-19), in favour of upstream-only key management
+(`src/sse/services/keyAccess.js` restricted-access + upstream key limits/expiry
+in the simplified endpoint editor). All fork guards, the policy repo/utils,
+`/api/keys/[id]/policy` route, dashboard editor (`EditKeyPolicyModal`,
+`AccessRulePickerModal`) and `/v1/models` policy filtering are gone; settings
+and handler files that carried policy-only edits were restored to upstream.
 
-### New files (zero conflict risk — upstream does not ship these)
+Consequences / remnants to know about:
 
-| File | Purpose |
-| --- | --- |
-| `src/shared/utils/apiKeyPolicy.js` | Pure policy engine: normalize, evaluate, filter. No DB, no `node:*`. |
-| `src/lib/db/repos/apiKeyPolicyRepo.js` | KV persistence (scope `apiKeyPolicies`, keyed by key **id**). |
-| `src/sse/services/apiKeyPolicy/enforce.js` | Server-side enforcement: resolve key→policy, quota checks, concurrency, response shaping. |
-| `src/app/api/keys/[id]/policy/route.js` | REST API for read/write/delete of a key's policy. |
-| `src/app/(dashboard)/dashboard/endpoint/components/EditKeyPolicyModal.js` | Dashboard editor modal. |
-
-### Modified upstream files (the actual conflict surface)
-
-| File | What was added | Anchor to re-apply at |
-| --- | --- | --- |
-| `src/lib/db/repos/apiKeysRepo.js` | `getApiKeyByKey()`; policy cleanup inside `deleteApiKey()` | after `validateApiKey()`; inside `deleteApiKey` after the `DELETE` |
-| `src/lib/db/schema.js` | `idx_uh_apikey` index on `usageHistory(apiKey)`; `SCHEMA_VERSION` 1 → 2 | `usageHistory.indexes` array; the version constant |
-| `src/shared/components/AccessRulePickerModal.js` | (new file) provider/combo multi-select picker reused by the policy editor | n/a — new file |
-| `src/lib/localDb.js` | 7 re-exports for the new repo | the API-keys export block |
-| `src/lib/db/index.js` | repo exports; `apiKeyPolicies` in `exportDb`/`importDb` + kv-scope wipe list | export blocks / `exportDb` object / `importDb` kv loops |
-| `src/lib/db/repos/settingsRepo.js` | `apiKeyPoliciesEnabled: true` default | end of `DEFAULT_SETTINGS` |
-| `src/instrumentation.js` | `initApiKeyPolicies()` at boot | after `initModelCapabilities()` |
-| `src/sse/handlers/chat.js` | import; pre-combo guard; combo member filtering; resolved-provider guard in `handleSingleModelChat`; `withPolicyRelease` on the 4 returns | after the `requireApiKey` block (before `detectRequiredCapabilities`); after `const { provider, model } = modelInfo` |
-| `src/sse/handlers/embeddings.js` | import; guard; fallback loop extracted to `runEmbeddingFallback()` | after `const { provider, model } = modelInfo` |
-| `src/sse/handlers/imageGeneration.js` | import; combo guard; solo guard; resolved guard (extra `request` param threaded through) | combo branch; `const { provider, model } = modelInfo` |
-| `src/sse/handlers/tts.js` | import; combo guard; solo guard; resolved guard; `handleSingleModelTts` gains a `request` arg | same shape as image |
-| `src/sse/handlers/stt.js` | import; guard after multipart parse; fallback loop extracted to `runSttFallback()` | after `const { provider, model } = modelInfo` |
-| `src/sse/handlers/search.js` | import; combo guard; provider-only solo guard; resolved guard in `handleSingleProviderSearch` | combo branch; after `if (!resolvedProvider)` |
-| `src/sse/handlers/fetch.js` | same as search | same as search |
-| `src/sse/handlers/videoGeneration.js` | import; provider-only guard on POST; create loop extracted to `runVideoCreate()` | after `const { provider, model } = resolved` |
-| `src/app/api/v1/models/route.js` | import; `filterModelsByPolicy()` + `providerAliasesForModelFilter()`; optional `policy` in `buildModelsList` options; policy resolution in `GET` | end of `buildModelsList` (before `return dedupedModels`); top of `GET` |
-| `src/app/api/v1/models/[...model]/route.js` | import; policy resolution; pass `{ policy }` to both `buildModelsList` calls | top of `GET` |
-| `src/app/api/v1beta/models/[...path]/route.js` | import; rules-only guard (no quota wrapping) in `forwardGeminiNativeRequest` | after the `GEMINI_NATIVE_MODEL_PATTERN` check |
-| `src/app/api/keys/route.js` | `restricted` flag annotated onto each key in `GET` | inside `GET` before `NextResponse.json` |
-| `src/app/(dashboard)/dashboard/endpoint/EndpointPageClient.js` | `EditKeyPolicyModal` import, `policyKey` state, row button + badge, modal render | key-row JSX; end of component (next to `ConfirmModal`) |
+- Keys previously restricted by a fork policy are now governed **only** by
+  upstream restricted-access and upstream per-key limits. Fork quotas no
+  longer apply.
+- Stored policies under the `apiKeyPolicies` kv scope are orphaned (never
+  read again, and dropped from `exportDb`/`importDb`); no migration deletes
+  them.
+- `idx_uh_apikey` on `usageHistory(apiKey)` in `src/lib/db/schema.js` is
+  **retained**: upstream per-key limit usage queries filter by `apiKey`, and
+  the index is additive (`CREATE INDEX IF NOT EXISTS`) regardless of the
+  fork's diverged `SCHEMA_VERSION` (see rule 4 above).
 
 ### Fork edits inside `open-sse/` (the deliberate exception — see rule 2)
 
@@ -196,9 +179,10 @@ silently because it *doesn't* conflict. Their resolution rules:
 ### `src/app/api/v1/models/route.js` — the three anchors
 
 1. **Imports** — union both sides: upstream's `aggregateComboCapabilities` in the
-   `capabilities.js` import **and** the fork's `Fork addition:` policy imports
-   (`filterModelEntries`, `normalizePolicy`, `resolveKeyPolicy`) plus the
-   `_policyAliasToId` map.
+   `capabilities.js` import **and** the fork's capabilities/pricing imports
+   (`getPricingForModel`, `initModelCapabilities`). (The fork's former
+   per-API-key policy imports were removed in v0.2.14 — see the Removed
+   section above.)
 2. **Static model entry (DB-down path)** — the entry keeps upstream's
    `capabilities: getCapabilitiesForModel(alias, model.id)` **and** the fork's
    async `pricing` assignment before `models.push(entry)`. Upstream writes a
@@ -334,10 +318,7 @@ Five files conflicted for the first time; all are additive unions:
   feed the same `shouldFallback` destructure.
 - `src/sse/handlers/chat.js` — upstream's Claude request-scoped early return
   (`if (claudeError?.requestScoped) return result.response;`) sits where the
-  fork's Antigravity 403 comment was. Keep both comments and the return. The
-  return is inside `handleSingleModelChat`, so the caller's
-  `withReleasedResponse(…, policyRelease)` wrapper still releases the policy
-  concurrency slot — same as the existing Antigravity 403 return.
+  fork's Antigravity 403 comment was. Keep both comments and the return.
 - `src/sse/services/auth.js` — upstream split `getProviderCredentials` into a
   Codex-recovery wrapper + `selectProviderCredentials`, and added the Azure
   deployment-pool filter at the same anchor as the fork's Antigravity
@@ -388,48 +369,6 @@ export is defined"*. Resolution mirrors `tests/unit/headroom-chat-core.test.js`:
 add `saveRequestUsage: vi.fn(async () => {})` to the mock (done for
 `tests/unit/rtk-cursor-pretranslate.test.js` in the v0.2.11 sync).
 
-### Semantics fixed by design (do not "fix" these on rebase)
-
-- **Exact-string matching only.** No globs, no regex. The UI offers a
-  `/v1/models`-backed picker so users select real ids.
-- **Intersection.** A request must pass the provider rule *and* the model rule.
-- **Combo grants its members.** An allowed combo skips the model allowlist for
-  its members, but a member's provider is still checked — so a combo can never
-  smuggle in a banned provider.
-- **No-key requests bypass the policy.** A policy enforces whenever a presented
-  key resolves to one, even when `settings.requireApiKey === false`.
-- **Absent policy = unrestricted.** Existing keys are unaffected on upgrade.
-- **`search` / `fetch` / `video` are provider-only.** For these, the provider
-  *is* the model, so model rules are skipped (`skipModelRule`).
-- **`/v1beta/models` gets rules but not quota.** It proxies the upstream body
-  verbatim; wrapping it to release concurrency could corrupt the Gemini stream.
-- **`/v1/models` is filtered but not quota-counted** (discovery, not generation).
-- **Provider id and alias are interchangeable in both directions.** A policy may
-  say `codex` or `cx`; a request or catalog id may use either form. The engine
-  derives every spelling (`providerSpellingsFromModel` + the `providerAliases`
-  branch of `modelCandidates`). Without this, allowing `codex/gpt-6-astra` would
-  block `cx/gpt-6-astra` — the exact id the dashboard picker offers.
-- **UI default is "Any"** per dimension. "Any" serializes to
-  `{ mode: "allow", list: [] }`, which normalizes to *no rule* (unrestricted), so
-  an untouched dimension never blocks anything.
-- **Concurrency slots have a max-lifetime watchdog.** A concurrency slot is
-  held for the lifetime of a streaming response (released on flush/cancel). If
-  a stream hangs — client dies mid-stream and the producer never closes or
-  errors — neither fires and the slot would leak until restart. A
-  `MAX_STREAM_LIFETIME_MS` watchdog (default 10 min, overridable via
-  `POLICY_MAX_STREAM_LIFETIME_MS`) force-releases the slot as a safety net.
-- **Denied requests do not count toward the key's own RPM/token quota.**
-- **RPM is per-process and counted at admission.** The requests-per-minute
-  limit is kept in an in-memory trailing-60s window (`_policyRpmLog`) recorded
-  at guard time, *not* derived from `usageHistory`. This means failed and
-  zero-usage requests (which never reach `usageHistory`) still count, and a
-  concurrent burst cannot slip past a cached read. The trade-off: the count is
-  per-process and resets on restart — acceptable for a single-instance gateway
-  and consistent with how the concurrency counter already behaves. If the
-  gateway is ever run multi-process behind a load balancer, RPM must move to a
-  shared store. Tokens-per-day remains DB-backed (it is long-lived and needs
-  persisted token sums).
-
 ---
 
 ## Rebase checklist
@@ -448,7 +387,7 @@ add `saveRequestUsage: vi.fn(async () => {})` to the mock (done for
    `grep -n 'getUserCapabilityOverride\|provider === "commandcode"' open-sse/providers/capabilities.js`
    (the guard line number must be *lower* than the `commandcode` branch).
 5. `npx eslint .`
-6. `cd tests && npx vitest run unit/api-key-policy.matcher.test.js unit/api-key-policy.quota.test.js unit/capabilities-override.test.js`
+6. `cd tests && npx vitest run unit/key-access.test.js unit/key-access-handlers.test.js unit/capabilities-override.test.js`
 7. `node tests/__baseline__/verify-no-regression.mjs` (see `CLAUDE.md` — the
    suite is not expected to be all-green on a plain checkout).
 8. Re-run the baseline verifiers after any registry/alias change:
