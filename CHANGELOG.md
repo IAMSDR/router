@@ -1,3 +1,19 @@
+# v0.2.14 (2026-12-19)
+
+## Upstream sync
+- **Upstream sync**: merged 9router upstream `v0.6.3` (`44e0aa4f`) onto the fork; baseline was upstream `v0.6.2` (`467e8ed7`). 11 upstream commits, 68 files. Highlights: Token Saver named prompt presets with example conversations, Claude Code separate Compact Model routing, simplified API-key editor (pause/resume switch, model-scope summary, one-shot save dialog), dashboard performance pass (subset Material Symbols icon font, deferred analytics, batched usage updates, skeleton loaders, static landing gradients), live usage-topology sync with chat requests (`onTerminal` stream tracking), grouped-usage sorting by displayed totals, model tests selecting an allowed restricted key, OAuth connection counts on API-key provider cards, and the CommandCode CLI 1.96.1 identity header. Preserved fork additions: capability overrides (guard re-verified above every early return), Cf Router live model discovery + quota summary, `oc-bedrock`, `mistralvibe` + `minimaxapi`, disabled free/no-auth providers, dashboard Chat page, usage-history deletion by time, proxy-pool custom relay, and the Antigravity 403 strike-backoff (request-state short-circuit restored after a wholesale-upstream restore briefly dropped it). See the upstream `v0.6.3` section below for the detailed feature/fix list.
+
+## Breaking changes
+- **Removed fork per-API-key access policies**: the fork-only policy engine (allow/deny model/provider/combo lists plus RPM, tokens-per-day and concurrency quotas, dashboard `EditKeyPolicyModal`, `/api/keys/[id]/policy`, handler guards, `/v1/models` policy filtering) is deleted in favour of upstream-only key management (upstream restricted access + upstream per-key limits/expiry in the simplified editor). Keys previously restricted by a fork policy are now governed only by the upstream rules; fork quotas no longer apply. Stored `apiKeyPolicies` kv rows are orphaned and dropped from DB export/import.
+- **Removed Gemini stream diagnostics**: the fork's privacy-safe Gemini/Antigravity stream-metadata logging util (and its test) is deleted; streaming now follows upstream exactly (`onTerminal` topology tracking). Antigravity 403 backoff behaviour is unchanged.
+
+## Verification
+- `npm run build` green; subset icon font regenerated (202 icons incl. fork-only glyphs).
+- Provider/alias/OAuth baselines byte-for-byte equal (112 providers, 147 alias tokens).
+- Full suite: 5,455 passed / 31 failed. Against the known-fails baseline, 4 flagged failures (`codex-settings-refresh`, `custom-model-declared-caps`, 2× `minimax-live-models`) were verified to fail identically on the pre-merge fork (`v0.2.13`) — no merge regressions. Targeted merge-related suites: 261/262 (the one failure, `v1-models-pricing-noauth`, also fails pre-merge on this machine's DB).
+- Runtime smoke: built server serves `/v1/models` (200, fork providers present) and `/login` (200).
+- ESLint on changed files shows no new errors (remaining errors are in upstream-wholesale files, identical to upstream).
+
 # v0.2.13 (2026-12-15)
 
 ## Upstream sync
