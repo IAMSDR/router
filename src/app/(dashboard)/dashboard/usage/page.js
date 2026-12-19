@@ -2,9 +2,9 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { RequestLogger, CardSkeleton, SegmentedControl } from "@/shared/components";
+import { RequestLogger, SegmentedControl } from "@/shared/components";
 import Button from "@/shared/components/Button";
-import UsageStats from "@/shared/components/UsageStats";
+import UsageStats, { UsagePageSkeleton, UsageStatsSkeleton } from "@/shared/components/UsageStats";
 import RequestDetailsTab from "./components/RequestDetailsTab";
 import DeleteByTimeModal from "./components/DeleteByTimeModal";
 
@@ -19,7 +19,7 @@ const PERIODS = [
 
 export default function UsagePage() {
   return (
-    <Suspense fallback={<CardSkeleton />}>
+    <Suspense fallback={<UsagePageSkeleton />}>
       <UsageContent />
     </Suspense>
   );
@@ -81,7 +81,7 @@ function UsageContent() {
       </div>
 
       {activeTab === "overview" && (
-        <Suspense fallback={<CardSkeleton />}>
+        <Suspense fallback={<UsageStatsSkeleton />}>
           <UsageStats key={statsKey} period={period} setPeriod={setPeriod} hidePeriodSelector />
         </Suspense>
       )}
