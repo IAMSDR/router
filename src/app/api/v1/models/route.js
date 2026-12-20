@@ -6,8 +6,10 @@ import {
   getProviderAlias,
   isAnthropicCompatibleProvider,
   isOpenAICompatibleProvider,
+  usesSavedModelCatalog,
 } from "@/shared/constants/providers";
 import { getProviderConnections, getCombos, getCustomModels, getModelAliases, getPricingForModel, initModelCapabilities } from "@/lib/localDb";
+import { getManagedModelCatalogs } from "@/lib/db/index.js";
 import { getDisabledModels } from "@/lib/disabledModelsDb";
 import { getKeyAccessContext, filterModelsListForKey } from "@/sse/services/keyAccess.js";
 import { resolveKiroModels } from "open-sse/services/kiroModels.js";
@@ -393,6 +395,7 @@ export async function buildModelsList(kindFilter, options = {}) {
   // 9router instance's fetchCompatibleModelIds — skip dynamic fetch to break
   // cross-instance recursive loops.
   const skipDynamicFetch = options.skipDynamicFetch === true;
+  const onlyProviderId = options.providerId;
   let connections = [];
   try {
     connections = await getProviderConnections();
@@ -403,7 +406,7 @@ export async function buildModelsList(kindFilter, options = {}) {
 
   let combos = [];
   try {
-    combos = await getCombos();
+    if (!onlyProviderId) combos = await getCombos();
   } catch (e) {
     console.log("Could not fetch combos");
   }
@@ -421,6 +424,8 @@ export async function buildModelsList(kindFilter, options = {}) {
   } catch (e) {
     console.log("Could not fetch model aliases");
   }
+
+  const managedCatalogs = kindFilter.includes(LLM_KIND) ? await getManagedModelCatalogs().catch(() => ({})) : {};
 
   let disabledByAlias = {};
   try {
@@ -459,6 +464,8 @@ export async function buildModelsList(kindFilter, options = {}) {
     }
   }
 
+  if (onlyProviderId && !activeConnectionByProvider.has(onlyProviderId)) return [];
+
   const models = [];
   const combosByName = new Map(
     combos.filter((c) => typeof c?.name === "string").map((c) => [c.name, c]),
@@ -495,6 +502,7 @@ export async function buildModelsList(kindFilter, options = {}) {
     // DB unavailable -> return static models, filtered by per-model kind
     for (const [alias, providerModels] of Object.entries(PROVIDER_MODELS)) {
       const providerId = ALIAS_TO_PROVIDER_ID[alias] || alias;
+      if (onlyProviderId && providerId !== onlyProviderId) continue;
       if (disabledProviders.has(providerId) || !providerMatchesKinds(providerId, kindFilter)) continue;
       for (const model of providerModels) {
         if (!kindFilter.includes(modelKind(model))) continue;
@@ -527,6 +535,9 @@ export async function buildModelsList(kindFilter, options = {}) {
 
       const modelId = String(customModel.id).trim();
       if (!modelId) continue;
+      const providerId = ALIAS_TO_PROVIDER_ID[providerAlias] || providerAlias;
+      if (onlyProviderId && providerId !== onlyProviderId) continue;
+      if (disabledProviders.has(providerId) || isDisabled(providerAlias, modelId) || isDisabled(providerId, modelId)) continue;
 
       const entry = {
         id: `${providerAlias}/${modelId}`,
@@ -540,6 +551,7 @@ export async function buildModelsList(kindFilter, options = {}) {
     }
   } else {
     for (const [providerId, conn] of activeConnectionByProvider.entries()) {
+      if (onlyProviderId && providerId !== onlyProviderId) continue;
       if (!providerMatchesKinds(providerId, kindFilter)) continue;
 
       const staticAlias = PROVIDER_ID_TO_ALIAS[providerId] || providerId;
@@ -562,6 +574,14 @@ export async function buildModelsList(kindFilter, options = {}) {
       // Fork addition: Cf Router auto-discovers models without trusting a connection-supplied URL.
       const fixedModelsUrl = providerId === "cfrouter" ? PROVIDERS.cfrouter.validateUrl : null;
       const catalogProvider = isCompatibleProvider ? outputAlias : providerId;
+      const catalogAliases = new Set([outputAlias, staticAlias, providerId]);
+      const hasSavedChatCatalog = kindFilter.includes(LLM_KIND) && usesSavedModelCatalog(providerId) && (
+        [...catalogAliases].some((alias) => managedCatalogs[alias] === true)
+        || customModels.some((model) => model?.id && catalogAliases.has(model.providerAlias)
+          && [LLM_KIND, "imageToText"].includes(getModelKind(model) || LLM_KIND))
+        || Object.values(modelAliases || {}).some((model) => typeof model === "string"
+          && model.includes("/") && catalogAliases.has(model.slice(0, model.indexOf("/"))))
+      );
 
       // Build kind lookup for static models so we can filter even when only IDs are exposed
       const staticModelKindById = new Map(
@@ -570,7 +590,7 @@ export async function buildModelsList(kindFilter, options = {}) {
       let liveModelKindById = new Map();
       let liveCapabilitiesById = new Map();
 
-      let rawModelIds = hasExplicitEnabledModels
+      let rawModelIds = hasSavedChatCatalog ? [] : hasExplicitEnabledModels
         ? Array.from(
             new Set(
               enabledModels.filter(
@@ -580,7 +600,7 @@ export async function buildModelsList(kindFilter, options = {}) {
           )
         : providerModels.map((model) => model.id);
 
-      if ((isCompatibleProvider || fixedModelsUrl) && rawModelIds.length === 0 && !skipDynamicFetch) {
+      if ((isCompatibleProvider || fixedModelsUrl) && rawModelIds.length === 0 && !hasSavedChatCatalog && !skipDynamicFetch) {
         rawModelIds = await fetchCompatibleModelIds(conn, fixedModelsUrl);
       }
 

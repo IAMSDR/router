@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
 import Link from "next/link";
@@ -43,6 +43,7 @@ const systemItems = [
 
 export default function Sidebar({ onClose }) {
   const pathname = usePathname();
+  const mediaNavId = useId();
   const [mediaOpen, setMediaOpen] = useState(false);
   const [isDisconnected, setIsDisconnected] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
@@ -112,25 +113,18 @@ export default function Sidebar({ onClose }) {
 
   return (
     <>
-      <aside aria-label="Sidebar" className="flex w-72 flex-col lg-glass-strong lg-pane rounded-[28px] overflow-hidden transition-colors duration-300 h-full">
-        {/* Traffic lights */}
-        <div className="flex items-center gap-2 px-5 pt-4 pb-1.5">
-          <div className="w-3 h-3 rounded-full bg-[#FF5F56]" />
-          <div className="w-3 h-3 rounded-full bg-[#FFBD2E]" />
-          <div className="w-3 h-3 rounded-full bg-[#27C93F]" />
-        </div>
-
+      <aside aria-label="Sidebar" className="dashboard-sidebar flex w-64 max-w-[calc(100vw-1.5rem)] flex-col lg-glass-strong lg-pane overflow-hidden h-full">
         {/* Logo */}
-        <div className="px-5 py-3 flex flex-col gap-2">
+        <div className="px-5 py-4 flex flex-col gap-2">
           <Link href="/dashboard" className="flex items-center gap-3">
-            <div className="flex items-center justify-center size-9 rounded-[12px] bg-gradient-to-br from-brand-500 to-brand-700 ring-1 ring-black/5 dark:ring-white/10">
-              <span className="material-symbols-outlined text-white text-[20px]">hub</span>
+            <div className="flex items-center justify-center size-9 rounded-brand bg-selection text-primary">
+              <span aria-hidden="true" className="material-symbols-outlined text-[20px]">hub</span>
             </div>
             <div className="flex flex-col">
-              <h1 className="text-lg font-semibold tracking-tight text-text-main">
+              <p className="text-base font-semibold text-text-main">
                 {APP_CONFIG.name}
-              </h1>
-              <span className="text-xs text-text-muted">v{APP_CONFIG.version}</span>
+              </p>
+              <span className="text-xs tabular-nums text-text-muted">v{APP_CONFIG.version}</span>
             </div>
           </Link>
           {updateInfo && (
@@ -160,7 +154,7 @@ export default function Sidebar({ onClose }) {
         </div>
 
         {/* Navigation */}
-        <nav aria-label="Main navigation" className="flex-1 px-3 py-1 space-y-0.5 overflow-y-auto custom-scrollbar">
+        <nav aria-label="Main navigation" className="dashboard-nav flex-1 px-3 py-2 space-y-0.5 overflow-y-auto custom-scrollbar">
           {navItems.map((item) => (
             <Link
               key={item.href}
@@ -189,7 +183,7 @@ export default function Sidebar({ onClose }) {
 
           {/* System section */}
           <div className="pt-4 mt-2 space-y-0.5">
-            <p className="px-3 text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1.5">
+            <p className="px-3 text-xs font-medium text-text-muted mb-2">
               System
             </p>
 
@@ -197,7 +191,7 @@ export default function Sidebar({ onClose }) {
             <button
               type="button"
               aria-expanded={mediaOpen}
-              aria-controls="media-providers-subnav"
+              aria-controls={mediaNavId}
               onClick={() => setMediaOpen((v) => !v)}
               className={cn(
                 "w-full lg-nav-item flex items-center gap-2.5 px-3 py-1 rounded-full transition-all group",
@@ -213,7 +207,7 @@ export default function Sidebar({ onClose }) {
               </span>
             </button>
             {mediaOpen && (
-              <div id="media-providers-subnav" className="pl-3">
+              <div id={mediaNavId} className="dashboard-subnav pl-3">
                 {MEDIA_PROVIDER_KINDS.filter((k) => VISIBLE_MEDIA_KINDS.includes(k.id)).map((kind) => (
                   <Link
                     key={kind.id}

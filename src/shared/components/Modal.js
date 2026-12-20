@@ -121,7 +121,7 @@ export default function Modal({
         tabIndex={-1}
         className={cn(
           "relative w-full lg-glass-strong",
-          "rounded-[28px]",
+          "rounded-brand-lg",
           "lg-materialize",
           sizes[size],
           className
@@ -139,7 +139,7 @@ export default function Modal({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-black/[0.04] hover:text-text-main dark:hover:bg-white/8"
+              className="flex size-8 shrink-0 items-center justify-center rounded-brand text-text-muted transition-colors hover:bg-surface-2 hover:text-text-main"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>
             </button>

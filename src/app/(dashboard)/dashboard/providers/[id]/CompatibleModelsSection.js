@@ -116,6 +116,7 @@ export default function CompatibleModelsSection({
   autoFetch,
   onAutoFetchChange,
   liveModels = [],
+  disabledModelIds = [],
 }) {
   const { getCaps } = useModelCaps();
   const [editingModel, setEditingModel] = useState(null);
@@ -154,6 +155,8 @@ export default function CompatibleModelsSection({
     providerAlias: providerStorageAlias,
     type: "llm",
   });
+  const disabledIds = new Set(disabledModelIds);
+  const visibleModels = allModels.filter(({ id }) => !disabledIds.has(id));
 
   const handleAdd = async () => {
     if (!newModel.trim() || adding) return;
@@ -443,6 +446,7 @@ export default function CompatibleModelsSection({
     <div className="flex flex-col gap-4">
       <p className="text-sm text-text-muted">
         Add {isAnthropic ? "Anthropic" : "OpenAI"}-compatible models manually or import them from the /models endpoint.
+        Once curated, only saved models are listed in /v1/models.
       </p>
 
       <div className="flex items-end gap-2 flex-wrap">
@@ -509,9 +513,9 @@ export default function CompatibleModelsSection({
         </div>
       )}
 
-      {allModels.length > 0 && (
+      {visibleModels.length > 0 && (
         <div className="flex flex-col gap-3">
-          {allModels.map(({ id, alias, source }) => (
+          {visibleModels.map(({ id, alias, source }) => (
             <CompatibleModelRow
               key={`${source}-${providerStorageAlias}/${id}`}
               modelId={id}
@@ -572,4 +576,5 @@ CompatibleModelsSection.propTypes = {
   autoFetch: PropTypes.bool,
   onAutoFetchChange: PropTypes.func,
   liveModels: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string.isRequired })),
+  disabledModelIds: PropTypes.arrayOf(PropTypes.string),
 };

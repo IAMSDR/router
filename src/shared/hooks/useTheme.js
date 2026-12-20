@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import useThemeStore from "@/store/themeStore";
+import { DARK_MODE_QUERY } from "@/shared/constants/appearance";
 
 // Subscribe to system theme changes
 function subscribeToSystemTheme(callback) {
   if (typeof window === "undefined") return () => {};
-  const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  const mediaQuery = window.matchMedia(DARK_MODE_QUERY);
   mediaQuery.addEventListener("change", callback);
   return () => mediaQuery.removeEventListener("change", callback);
 }
@@ -14,7 +15,7 @@ function subscribeToSystemTheme(callback) {
 // Get current system theme preference
 function getSystemThemeSnapshot() {
   if (typeof window === "undefined") return false;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  return window.matchMedia(DARK_MODE_QUERY).matches;
 }
 
 // Server snapshot always returns false
@@ -23,7 +24,9 @@ function getServerSnapshot() {
 }
 
 export function useTheme() {
-  const { theme, setTheme, toggleTheme, initTheme } = useThemeStore();
+  const theme = useThemeStore((state) => state.theme);
+  const setTheme = useThemeStore((state) => state.setTheme);
+  const toggleTheme = useThemeStore((state) => state.toggleTheme);
 
   // Use useSyncExternalStore to safely subscribe to system theme
   const systemPrefersDark = useSyncExternalStore(
@@ -31,21 +34,6 @@ export function useTheme() {
     getSystemThemeSnapshot,
     getServerSnapshot
   );
-
-  useEffect(() => {
-    initTheme();
-  }, [initTheme]);
-
-  // Listen for system theme changes when theme is "system"
-  useEffect(() => {
-    if (theme !== "system") return;
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => initTheme();
-
-    mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
-  }, [theme, initTheme]);
 
   // Compute isDark from current state (no effect needed)
   const isDark = theme === "dark" || (theme === "system" && systemPrefersDark);

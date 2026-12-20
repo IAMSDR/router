@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getConnection } = vi.hoisted(() => ({ getConnection: vi.fn() }));
+const { getConnection, getManagedModelCatalogs } = vi.hoisted(() => ({
+  getConnection: vi.fn(),
+  getManagedModelCatalogs: vi.fn(),
+}));
 vi.mock("open-sse/index.js", () => ({}));
 vi.mock("../../open-sse/utils/proxyFetch.js", () => ({ proxyAwareFetch: vi.fn() }));
 vi.mock("@/lib/localDb", () => ({
@@ -15,6 +18,7 @@ vi.mock("@/lib/localDb", () => ({
   getSettings: async () => ({}),
 }));
 vi.mock("@/lib/disabledModelsDb", () => ({ getDisabledModels: async () => ({}) }));
+vi.mock("@/lib/db/index.js", () => ({ getManagedModelCatalogs }));
 vi.mock("@/models", () => ({ getProviderConnectionById: getConnection, getProviderNodeById: vi.fn() }));
 vi.mock("@/lib/network/connectionProxy", () => ({ resolveConnectionProxyConfig: async () => ({}) }));
 
@@ -48,6 +52,7 @@ beforeEach(() => {
   getConnection.mockResolvedValue(connection);
   getProviderConnections.mockResolvedValue([connection]);
   getCustomModels.mockResolvedValue([]);
+  getManagedModelCatalogs.mockResolvedValue({});
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -97,12 +102,22 @@ describe("Cf Router", () => {
     expect(fetch.mock.calls.filter(([url]) => url === modelsUrl)).toHaveLength(1);
   });
 
-  it("keeps imported models available if live discovery fails", async () => {
+  it("publishes only saved models when discovery would return additional models", async () => {
     getCustomModels.mockResolvedValue([{ providerAlias: "cfrouter", id: "vendor/saved" }]);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
+    const fetch = vi.fn().mockResolvedValue(Response.json({ data: [{ id: "vendor/deleted" }] }));
+    vi.stubGlobal("fetch", fetch);
     const models = await buildModelsList(["llm"]);
     expect(models.filter(({ owned_by }) => owned_by === "cfrouter").map(({ id }) => id))
       .toEqual(["cfrouter/vendor/saved"]);
+    expect(fetch.mock.calls.some(([url]) => url === modelsUrl)).toBe(false);
+  });
+
+  it("does not rediscover a deliberately emptied catalog", async () => {
+    getManagedModelCatalogs.mockResolvedValue({ cfrouter: true });
+    const fetch = vi.fn().mockResolvedValue(Response.json({ data: [{ id: "vendor/deleted" }] }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await buildModelsList(["llm"], { providerId: "cfrouter" })).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("skips automatic discovery when the recursive fetch guard is set", async () => {

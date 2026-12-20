@@ -18,14 +18,14 @@ export default function Card({
     none: "",
     xs: "p-3",
     sm: "p-4",
-    md: "p-6",
+    md: "p-(--dashboard-card-padding)",
     lg: "p-8",
   };
 
   return (
     <div
       className={cn(
-        "lg-surface rounded-[18px]",
+        "lg-surface rounded-brand-lg",
         elev && "lg-elevated",
         hover && "lg-interactive cursor-pointer",
         paddings[padding],
@@ -37,7 +37,7 @@ export default function Card({
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
             {icon && (
-              <div className="p-2 rounded-full lg-inset text-text-muted">
+              <div className="p-2 rounded-brand lg-inset text-text-muted">
                 <span className="material-symbols-outlined text-[20px]">{icon}</span>
               </div>
             )}
@@ -62,7 +62,7 @@ Card.Section = function CardSection({ children, className, ...props }) {
   return (
     <div
       className={cn(
-        "p-4 rounded-[14px] lg-inset",
+        "p-4 rounded-brand lg-inset",
         className
       )}
       {...props}
@@ -78,7 +78,7 @@ Card.Row = function CardRow({ children, className, ...props }) {
       className={cn(
         "p-3 -mx-3 px-3 transition-colors",
         "border-b border-border-subtle last:border-b-0",
-        "hover:bg-white/35 dark:hover:bg-white/5 rounded-[10px]",
+        "hover:bg-surface-2 rounded-brand",
         className
       )}
       {...props}
@@ -99,7 +99,7 @@ Card.ListItem = function CardListItem({
       className={cn(
         "group flex items-center justify-between p-3 -mx-3 px-3",
         "border-b border-border-subtle last:border-b-0",
-        "hover:bg-white/35 dark:hover:bg-white/5 transition-colors rounded-[10px]",
+        "hover:bg-surface-2 transition-colors rounded-brand",
         className
       )}
       {...props}

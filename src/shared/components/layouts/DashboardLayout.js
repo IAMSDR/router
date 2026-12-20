@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useNotificationStore } from "@/store/notificationStore";
 import Sidebar from "../Sidebar";
@@ -33,13 +33,17 @@ function getToastStyle(type) {
 
 export default function DashboardLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const mobileSidebarRef = useRef(null);
   const pathname = usePathname();
+  const isChat = pathname === "/dashboard/basic-chat" || pathname === "/dashboard/chat";
   const notifications = useNotificationStore((state) => state.notifications);
   const removeNotification = useNotificationStore((state) => state.removeNotification);
 
   useEffect(() => {
     if (!sidebarOpen) return;
+    const opener = document.activeElement;
     document.documentElement.classList.add("lg-sidebar-open");
+    mobileSidebarRef.current?.querySelector("a[href]")?.focus({ preventScroll: true });
     const handleEscape = (event) => {
       if (event.key === "Escape") setSidebarOpen(false);
     };
@@ -47,6 +51,7 @@ export default function DashboardLayout({ children }) {
     return () => {
       document.documentElement.classList.remove("lg-sidebar-open");
       document.removeEventListener("keydown", handleEscape);
+      opener?.focus({ preventScroll: true });
     };
   }, [sidebarOpen]);
 
@@ -91,13 +96,15 @@ export default function DashboardLayout({ children }) {
       )}
 
       {/* Sidebar - Desktop */}
-      <div className="hidden lg:flex p-3 pr-0">
+      <div className="dashboard-rail hidden lg:flex">
         <Sidebar />
       </div>
 
       {/* Sidebar - Mobile */}
       <div
-        className={`lg-mobile-sidebar fixed inset-y-0 left-0 z-50 p-3 transform lg:hidden transition-transform duration-500 [transition-timing-function:var(--lg-ease-spring)] ${
+        ref={mobileSidebarRef}
+        inert={!sidebarOpen}
+        className={`lg-mobile-sidebar fixed inset-y-0 left-0 z-50 p-3 transform lg:hidden transition-transform duration-200 ease-out ${
           sidebarOpen ? "translate-x-0" : "-translate-x-[110%]"
         }`}
       >
@@ -105,12 +112,10 @@ export default function DashboardLayout({ children }) {
       </div>
 
       {/* Main content */}
-      <main className="flex flex-col flex-1 h-full min-w-0 relative transition-colors duration-300 isolate p-3">
-        {/* Faint grid background */}
-        <div className="landing-grid absolute inset-0 pointer-events-none -z-10" aria-hidden="true" />
+      <main className="flex flex-col flex-1 h-full min-w-0 relative isolate">
         <Header key={pathname} onMenuClick={() => setSidebarOpen(true)} />
-        <div className={`lg-scroll-region flex-1 overflow-y-auto custom-scrollbar ${pathname === "/dashboard/basic-chat" || pathname === "/dashboard/chat" ? "" : "px-2 pb-8 pt-4 lg:px-4 lg:pt-5"} ${pathname === "/dashboard/basic-chat" || pathname === "/dashboard/chat" ? "flex flex-col overflow-hidden" : ""}`}>
-          <div className={`${pathname === "/dashboard/basic-chat" || pathname === "/dashboard/chat" ? "flex-1 w-full h-full flex flex-col" : "max-w-7xl mx-auto"}`}>{children}</div>
+        <div className={`lg-scroll-region flex-1 ${isChat ? "flex flex-col overflow-hidden" : "dashboard-scroll-content overflow-y-auto custom-scrollbar"}`}>
+          <div className={isChat ? "flex-1 w-full h-full flex flex-col" : "max-w-7xl mx-auto"}>{children}</div>
         </div>
       </main>
     </div>

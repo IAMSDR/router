@@ -137,7 +137,7 @@ export default function Composer({
                   className={cn(
                     "flex size-8 items-center justify-center rounded-full transition-all",
                     canSend
-                      ? "bg-primary text-white shadow-sm hover:bg-primary-hover active:scale-95"
+                      ? "bg-primary text-on-primary shadow-sm hover:bg-primary-hover active:scale-95"
                       : "bg-surface-2 text-text-muted cursor-not-allowed"
                   )}
                 >

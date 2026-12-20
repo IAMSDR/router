@@ -3,51 +3,48 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { THEME_CONFIG } from "@/shared/constants/config";
+import { DARK_MODE_QUERY, DEFAULT_APPEARANCE, normalizeAppearance } from "@/shared/constants/appearance";
 
 const useThemeStore = create(
   persist(
     (set, get) => ({
-      theme: THEME_CONFIG.defaultTheme,
+      ...DEFAULT_APPEARANCE,
 
-      setTheme: (theme) => {
-        set({ theme });
-        applyTheme(theme);
+      setAppearance: (updates) => {
+        const appearance = normalizeAppearance({ ...get(), ...updates });
+        set(appearance);
+        applyAppearance(appearance);
       },
+
+      setTheme: (theme) => get().setAppearance({ theme }),
 
       toggleTheme: () => {
-        const currentTheme = get().theme;
-        const newTheme = currentTheme === "dark" ? "light" : "dark";
-        set({ theme: newTheme });
-        applyTheme(newTheme);
+        const { theme, setTheme } = get();
+        const isDark = theme === "dark" || (theme === "system" && window.matchMedia(DARK_MODE_QUERY).matches);
+        setTheme(isDark ? "light" : "dark");
       },
 
-      initTheme: () => {
-        const theme = get().theme;
-        applyTheme(theme);
-      },
+      resetAppearance: () => get().setAppearance(DEFAULT_APPEARANCE),
+      initTheme: () => applyAppearance(get()),
     }),
     {
       name: THEME_CONFIG.storageKey,
+      partialize: normalizeAppearance,
+      merge: (saved, current) => ({ ...current, ...normalizeAppearance(saved) }),
     }
   )
 );
 
-// Apply theme to document
-function applyTheme(theme) {
+function applyAppearance({ theme, surface, density, motion, accent }) {
   if (typeof window === "undefined") return;
 
   const root = document.documentElement;
-  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-
-  const effectiveTheme = theme === "system" ? systemTheme : theme;
-
-  if (effectiveTheme === "dark") {
-    root.classList.add("dark");
-  } else {
-    root.classList.remove("dark");
-  }
+  root.classList.toggle("dark", theme === "dark" ||
+    (theme === "system" && window.matchMedia(DARK_MODE_QUERY).matches));
+  root.dataset.surface = surface;
+  root.dataset.density = density;
+  root.dataset.motion = motion;
+  root.style.setProperty("--appearance-accent", accent);
 }
 
 export default useThemeStore;

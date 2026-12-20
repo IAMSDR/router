@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getProviderIconSrc, markProviderIconMissing } from "@/shared/utils/providerIcon";
 import { Card, Button, Badge, Input, Modal, CardSkeleton, OAuthModal, KiroOAuthWrapper, CursorAuthModal, ZedAuthModal, XiaomiMimoAuthModal, IFlowCookieModal, GitLabAuthModal, Toggle, Select, EditConnectionModal, NoAuthProxyCard, ConfirmModal } from "@/shared/components";
-import { OAUTH_PROVIDERS, APIKEY_PROVIDERS, FREE_PROVIDERS, FREE_TIER_PROVIDERS, WEB_COOKIE_PROVIDERS, getProviderAlias, isOpenAICompatibleProvider, isAnthropicCompatibleProvider, AI_PROVIDERS } from "@/shared/constants/providers";
+import { OAUTH_PROVIDERS, APIKEY_PROVIDERS, FREE_PROVIDERS, FREE_TIER_PROVIDERS, WEB_COOKIE_PROVIDERS, getProviderAlias, isOpenAICompatibleProvider, isAnthropicCompatibleProvider, AI_PROVIDERS, usesSavedModelCatalog } from "@/shared/constants/providers";
 import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
 import { getThinkingLevels } from "open-sse/providers/thinkingLevels.js";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
@@ -17,6 +17,7 @@ import { applyQoderModelNames, getProviderCustomModelRows, isFreeModelId } from 
 import ModelRow from "./ModelRow";
 import PassthroughModelsSection from "./PassthroughModelsSection";
 import CompatibleModelsSection from "./CompatibleModelsSection";
+import ModelBenchmark from "./ModelBenchmark";
 import ConnectionRow from "./ConnectionRow";
 import AddApiKeyModal from "./AddApiKeyModal";
 import EditCompatibleNodeModal from "./EditCompatibleNodeModal";
@@ -315,7 +316,7 @@ export default function ProviderDetailPage() {
   const isAnthropicCompatible = isAnthropicCompatibleProvider(providerId);
   const isCompatible = isOpenAICompatible || isAnthropicCompatible;
   // Fork addition: Cf Router shares the model controls without becoming a custom node.
-  const usesCompatibleModelControls = isCompatible || providerId === "cfrouter";
+  const usesCompatibleModelControls = usesSavedModelCatalog(providerId);
   const hasDualAuthModes = !isCompatible && isOAuth && supportsApiKeyAuth;
   const oauthConnectionLabel =
     providerId === "xai" ? "Grok Build OAuth"
@@ -370,14 +371,23 @@ export default function ProviderDetailPage() {
     }
   }, [providerStorageAlias]);
 
+  const disableModelIds = async (ids) => {
+    if (!ids.length) return;
+    const res = await fetch("/api/models/disabled", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerAlias: providerStorageAlias, ids }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || "Failed to disable models.");
+    }
+    setDisabledModelIds((previous) => [...new Set([...previous, ...ids])]);
+  };
+
   const handleDisableModel = async (modelId) => {
     try {
-      const res = await fetch("/api/models/disabled", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerAlias: providerStorageAlias, ids: [modelId] }),
-      });
-      if (res.ok) await fetchDisabledModels();
+      await disableModelIds([modelId]);
     } catch (error) {
       console.log("Error disabling model:", error);
     }
@@ -400,12 +410,7 @@ export default function ProviderDetailPage() {
       onConfirm: async () => {
         setConfirmState(null);
         try {
-          const res = await fetch("/api/models/disabled", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ providerAlias: providerStorageAlias, ids }),
-          });
-          if (res.ok) await fetchDisabledModels();
+          await disableModelIds(ids);
         } catch (error) {
           console.log("Error disabling all models:", error);
         }
@@ -1499,6 +1504,7 @@ export default function ProviderDetailPage() {
           autoFetch={autoFetchCfRouterModels}
           onAutoFetchChange={providerId === "cfrouter" ? setAutoFetchCfRouterModels : undefined}
           liveModels={liveModels}
+          disabledModelIds={disabledModelIds}
         />
       );
     }
@@ -1510,7 +1516,6 @@ export default function ProviderDetailPage() {
     ].filter((m) => { const k = getModelKind(m); return !k || k === "llm"; });
     const disabledSet = new Set(disabledModelIds);
     const displayModels = allModels.filter((m) => !disabledSet.has(m.id));
-    const disabledDisplayModels = allModels.filter((m) => disabledSet.has(m.id));
     const customModelRows = getProviderCustomModelRows({
       customModels,
       modelAliases,
@@ -1522,7 +1527,7 @@ export default function ProviderDetailPage() {
     return (
       <div className="flex flex-wrap gap-3">
         {/* Custom models first */}
-        {customModelRows.map((model) => (
+        {customModelRows.filter((model) => !disabledSet.has(model.id)).map((model) => (
           <ModelRow
             key={`${model.source}-${model.fullModel}`}
             model={{ id: model.id, name: model.name }}
@@ -1667,25 +1672,6 @@ export default function ProviderDetailPage() {
           );
         })()}
 
-        {/* Disabled models — restorable */}
-        {disabledDisplayModels.length > 0 && (
-          <div className="w-full mt-2">
-            <p className="text-xs text-text-muted mb-2">Disabled models ({disabledDisplayModels.length}):</p>
-            <div className="flex flex-wrap gap-2">
-              {disabledDisplayModels.map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => handleEnableModel(m.id)}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-dashed border-black/10 dark:border-white/10 text-xs text-text-muted hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-colors"
-                  title="Restore model"
-                >
-                  <span className="material-symbols-outlined text-[13px]">add</span>
-                  {m.id}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     );
   };
@@ -2300,7 +2286,33 @@ export default function ProviderDetailPage() {
         {providerId === "zed" && !!liveModelsError && (
           <p className="text-xs text-red-500 mb-3 break-words">{liveModelsError}</p>
         )}
+        {(isFreeNoAuth || connections.some((connection) => connection.isActive !== false)) && (
+          <ModelBenchmark
+            key={providerId}
+            providerId={providerId}
+            disabledModelIds={disabledModelIds}
+            onDisableModels={disableModelIds}
+          />
+        )}
         {renderModelsSection()}
+        {disabledModelIds.length > 0 && (
+          <div className="mt-3">
+            <p className="mb-2 text-xs text-text-muted">Disabled models ({disabledModelIds.length}):</p>
+            <div className="flex flex-wrap gap-2">
+              {disabledModelIds.map((id) => (
+                <button
+                  key={id}
+                  onClick={() => handleEnableModel(id)}
+                  className="flex max-w-full items-center gap-1 rounded-lg border border-dashed border-border px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:border-primary/40 hover:text-primary"
+                  title={`Restore ${id}`}
+                >
+                  <span className="material-symbols-outlined text-[13px]" aria-hidden="true">add</span>
+                  <span className="break-all">{id}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </Card>
 
       {bulkActionModal}

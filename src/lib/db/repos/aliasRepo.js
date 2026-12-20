@@ -1,10 +1,22 @@
 import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
 import { makeKv } from "../helpers/kvStore.js";
+import { usesSavedModelCatalog } from "@/shared/constants/providers";
 
 const aliasKv = makeKv("modelAliases");
 const customKv = makeKv("customModels");
+const managedCatalogKv = makeKv("managedModelCatalogs");
 const mitmKv = makeKv("mitmAlias");
+
+export async function getManagedModelCatalogs() {
+  return await managedCatalogKv.getAll();
+}
+
+// Distinguish a deliberately emptied catalog from a provider that has never been curated.
+function markCatalogManaged(db, providerAlias) {
+  if (!usesSavedModelCatalog(providerAlias)) return;
+  db.run(`INSERT OR IGNORE INTO kv(scope, key, value) VALUES('managedModelCatalogs', ?, 'true')`, [providerAlias]);
+}
 
 // modelAliases: key=alias, value=modelString
 export async function getModelAliases() {
@@ -16,7 +28,15 @@ export async function setModelAlias(alias, model) {
 }
 
 export async function deleteModelAlias(alias) {
-  await aliasKv.remove(alias);
+  const db = await getAdapter();
+  db.transaction(() => {
+    const row = db.get(`SELECT value FROM kv WHERE scope = 'modelAliases' AND key = ?`, [alias]);
+    const model = parseJson(row?.value);
+    if (typeof model === "string" && model.includes("/")) {
+      markCatalogManaged(db, model.slice(0, model.indexOf("/")));
+    }
+    db.run(`DELETE FROM kv WHERE scope = 'modelAliases' AND key = ?`, [alias]);
+  });
 }
 
 // customModels: key=`${providerAlias}|${id}|${type}`, value=full model object
@@ -104,13 +124,16 @@ export async function addCustomModelsBatch({ providerAlias, models = [], type = 
 }
 
 export async function deleteCustomModel({ providerAlias, id, type = "llm" }) {
-  await customKv.remove(customKey(providerAlias, id, type));
+  await deleteCustomModels({ providerAlias, ids: [id], type });
 }
 
 export async function deleteCustomModels({ providerAlias, ids, all = false, type = "llm" }) {
   if (!providerAlias) return;
   const db = await getAdapter();
   db.transaction(() => {
+    if ((all || ids?.length) && (type === "llm" || type === "imageToText" || !type)) {
+      markCatalogManaged(db, providerAlias);
+    }
     if (all) {
       const rows = db.all(`SELECT key FROM kv WHERE scope = 'customModels'`);
       const prefix = `${providerAlias}|`;

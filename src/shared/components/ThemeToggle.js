@@ -8,9 +8,9 @@ export default function ThemeToggle({ className, variant = "default" }) {
 
   const variants = {
     default: cn(
-      "flex items-center justify-center size-8 rounded-full",
+      "flex items-center justify-center size-8 rounded-brand",
       "text-text-muted hover:text-text-main",
-      "hover:bg-white/45 dark:hover:bg-white/8 transition-colors"
+      "hover:bg-surface-3 transition-colors"
     ),
     card: cn(
       "flex items-center justify-center size-11 rounded-full",

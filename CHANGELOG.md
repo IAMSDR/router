@@ -1,3 +1,12 @@
+# v0.2.15 (2026-12-20)
+
+## Features & Improvements
+- **Dashboard appearance**: solid panels are the default, with Glass still available. Settings adds Light, Dark and System themes, preset and custom accent colors, comfortable and compact spacing, and reduced motion. Changes preview live, persist in the browser, and can be reset to defaults.
+- **Provider model benchmarks**: Test All Models checks exposed chat models sequentially and reports response latency, time to first token, total time, and estimated tokens per second when usage is available. Failed models can be hidden from discovery and restored later.
+
+## Fixes
+- **Model discovery**: `/v1/models` honors the saved chat catalog for Cf Router and OpenAI- and Anthropic-compatible providers after curation, including when the last saved model is removed.
+
 # v0.2.14 (2026-12-19)
 
 ## Upstream sync

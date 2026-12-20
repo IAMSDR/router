@@ -241,14 +241,14 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
   };
 
   return (
-    <header className="shrink-0 flex items-center justify-between gap-3 px-4 lg:px-6 py-2 z-20">
+    <header className="dashboard-header shrink-0 flex items-center justify-between gap-3 min-h-16 py-2 z-20">
       {/* Mobile menu button */}
       <div className="flex items-center gap-3 lg:hidden shrink-0">
         {showMenuButton && (
           <button
             type="button"
             onClick={onMenuClick}
-            className="p-2 -ml-2 rounded-full text-text-main hover:text-primary hover:bg-white/45 dark:hover:bg-white/8 transition-colors"
+            className="p-2 -ml-2 rounded-brand text-text-main hover:text-primary hover:bg-surface-2 transition-colors"
             aria-label="Open navigation"
           >
             <span className="material-symbols-outlined">menu</span>
@@ -338,13 +338,13 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
         <button
           type="button"
           onClick={() => setDonateOpen(true)}
-          className="hidden sm:flex h-9 items-center gap-1.5 px-3.5 rounded-full lg-inset text-sm font-medium text-text-muted transition-colors hover:text-text-main"
+          className="hidden sm:flex h-9 items-center gap-1.5 px-3.5 rounded-brand lg-inset text-sm font-medium text-text-muted transition-colors hover:text-text-main"
           aria-label="Donate"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-brand-500" style={{ fontSize: "18px" }}>volunteer_activism</span>
           <span className="hidden sm:inline">Donate</span>
         </button>
-        <div className="flex h-9 items-center gap-0.5 rounded-full lg-inset p-0.5">
+        <div className="flex min-h-9 items-center gap-0.5 rounded-brand lg-inset p-0.5">
           <ThemeToggle />
           <HeaderLanguage />
           <HeaderMenu onLogout={handleLogout} />

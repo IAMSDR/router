@@ -150,7 +150,7 @@ function ParamsForm({ session, onClose, onSave, saving }) {
                   className={cn(
                     "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                     active
-                      ? "bg-primary text-white shadow-xs"
+                      ? "bg-primary text-on-primary"
                       : "bg-surface-2 text-text-muted hover:bg-surface-3 hover:text-text-main"
                   )}
                 >

@@ -275,7 +275,7 @@ export default function RelayDocsModal({ isOpen, onClose, onOpenAddCustom }) {
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                 activeTab === tab.id
-                  ? "bg-primary text-white shadow-sm"
+                  ? "bg-primary text-on-primary"
                   : "bg-surface-2 text-text-muted hover:text-text-main"
               }`}
             >

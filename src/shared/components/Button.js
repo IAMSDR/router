@@ -3,19 +3,19 @@
 import { cn } from "@/shared/utils/cn";
 
 const variants = {
-  primary: "bg-[#e56a4a] hover:bg-[#c24a2f] text-white disabled:bg-surface-3 disabled:text-text-muted",
-  secondary: "bg-white/50 hover:bg-white/65 dark:bg-white/10 dark:hover:bg-white/14 border border-border text-text-main disabled:opacity-50",
-  outline: "bg-transparent border border-border text-text-main hover:bg-black/[0.03] dark:hover:bg-white/[0.05]",
-  ghost: "text-text-muted hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-text-main",
+  primary: "bg-primary hover:bg-primary-hover text-on-primary disabled:bg-surface-3 disabled:text-text-muted",
+  secondary: "bg-surface-2 hover:bg-surface-3 border border-border text-text-main disabled:opacity-50",
+  outline: "bg-transparent border border-border text-text-main hover:bg-surface-2",
+  ghost: "text-text-muted hover:bg-surface-2 hover:text-text-main",
   danger: "bg-red-600 hover:bg-red-700 text-white disabled:bg-surface-3 disabled:text-text-muted",
   success: "bg-green-700 hover:bg-green-800 text-white disabled:bg-surface-3 disabled:text-text-muted",
 };
 
 const sizes = {
-  xs: "h-6 px-2.5 text-[11px] rounded-full gap-1.5",
-  sm: "h-7 px-3 text-xs rounded-full",
-  md: "h-9 px-4 text-sm rounded-full",
-  lg: "h-11 px-6 text-sm rounded-full",
+  xs: "h-6 px-2.5 text-[11px] gap-1.5",
+  sm: "h-7 px-3 text-xs",
+  md: "h-9 px-4 text-sm",
+  lg: "h-11 px-6 text-sm",
 };
 
 export default function Button({
@@ -35,9 +35,8 @@ export default function Button({
     <button
       type={type}
       className={cn(
-        "lg-btn inline-flex items-center justify-center gap-2 font-semibold cursor-pointer whitespace-nowrap",
-        "transition-all duration-150 ease-out",
-        "active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100",
+        "lg-btn inline-flex items-center justify-center gap-2 rounded-(--radius-action) font-medium cursor-pointer whitespace-nowrap",
+        "transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed",
         variants[variant],
         sizes[size],
         fullWidth && "w-full",
