@@ -18,5 +18,6 @@ export {
   getMitmAlias, setMitmAliasAll,
   getPricing, getPricingForModel, updatePricing, resetPricing, resetAllPricing,
   getModelCapabilities, getModelCapabilitiesForModel, updateModelCapabilities, deleteModelCapabilities, initModelCapabilities,
+  recordModelTest, getModelTestHistory, clearModelTestHistory, getAllModelTestHistory,
   exportDb, importDb,
 } from "@/lib/db/index.js";

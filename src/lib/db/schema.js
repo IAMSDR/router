@@ -127,6 +127,7 @@ export const TABLES = {
       endpoint: "TEXT",
       promptTokens: "INTEGER DEFAULT 0",
       completionTokens: "INTEGER DEFAULT 0",
+      latencyMs: "INTEGER",
       cost: "REAL DEFAULT 0",
       status: "TEXT",
       tokens: "TEXT",

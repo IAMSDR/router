@@ -6,6 +6,7 @@ import { stripModelContextMarker } from "open-sse/utils/modelMarkers.js";
 import { unwrapClineEnvelope } from "open-sse/shared/clineEnvelope.js";
 import { UPDATER_CONFIG } from "@/shared/constants/config";
 import { getConsistentMachineId } from "@/shared/utils/machineId";
+import { recordModelTest } from "@/lib/localDb";
 
 const CLI_TOKEN_SALT = "9r-cli-auth";
 
@@ -72,6 +73,17 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
   const accessModel = kind === "llm" ? stripModelContextMarker(model).model : model;
   const headers = await getInternalHeaders(accessModel);
   const start = Date.now();
+  const elapsedMs = () => Date.now() - start;
+  const fail = (error, status = null, extra = {}) => {
+    const result = { ok: false, latencyMs: elapsedMs(), error, status, ...extra };
+    recordModelTest(model, result).catch(() => {});
+    return result;
+  };
+  const pass = (extra = {}) => {
+    const result = { ok: true, latencyMs: elapsedMs(), error: null, status: null, ...extra };
+    recordModelTest(model, result).catch(() => {});
+    return result;
+  };
 
   if (kind === "embedding") {
     const res = await fetch(`${baseUrl}/api/v1/embeddings`, {
@@ -87,13 +99,13 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
 
     if (!res.ok) {
       const detail = parsed?.error?.message || parsed?.error || rawText;
-      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, status: res.status };
+      return fail(`HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, res.status);
     }
     const hasEmbedding = Array.isArray(parsed?.data) && parsed.data.length > 0 && Array.isArray(parsed.data[0]?.embedding);
     if (!hasEmbedding) {
-      return { ok: false, latencyMs, status: res.status, error: "Provider returned no embedding data" };
+      return fail("Provider returned no embedding data", res.status);
     }
-    return { ok: true, latencyMs, error: null, status: res.status };
+    return pass({ status: res.status });
   }
 
   if (kind === "image") {
@@ -110,14 +122,14 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
 
     if (!res.ok) {
       const detail = parsed?.error?.message || parsed?.msg || parsed?.message || parsed?.error || rawText;
-      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, status: res.status };
+      return fail(`HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, res.status);
     }
 
     const hasImages = Array.isArray(parsed?.data) && parsed.data.length > 0;
     if (!hasImages) {
-      return { ok: false, latencyMs, status: res.status, error: "Provider returned no image data for this model" };
+      return fail("Provider returned no image data for this model", res.status);
     }
-    return { ok: true, latencyMs, error: null, status: res.status };
+    return pass({ status: res.status });
   }
 
   if (kind === "stt") {
@@ -139,14 +151,14 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
 
     if (!res.ok) {
       const detail = parsed?.error?.message || parsed?.msg || parsed?.message || parsed?.error || rawText;
-      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, status: res.status };
+      return fail(`HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, res.status);
     }
 
     const text = typeof parsed?.text === "string" ? parsed.text : "";
     if (!text.trim()) {
-      return { ok: false, latencyMs, status: res.status, error: "Provider returned no transcription text for this model" };
+      return fail("Provider returned no transcription text for this model", res.status);
     }
-    return { ok: true, latencyMs, error: null, status: res.status };
+    return pass({ status: res.status });
   }
 
   if (kind === "systemone") {
@@ -184,7 +196,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
 
     if (!res.ok) {
       const detail = parsed?.error?.message || parsed?.msg || parsed?.message || parsed?.error || rawText;
-      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, status: res.status };
+      return fail(`HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, res.status);
     }
 
     const answerMap = isFieldsShape
@@ -192,16 +204,14 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
       : parsed?.answers;
     const hasAnswers = answerMap && typeof answerMap === "object" && Object.keys(answerMap).length > 0;
     if (!hasAnswers) {
-      return {
-        ok: false,
-        latencyMs,
-        status: res.status,
-        error: isFieldsShape
+      return fail(
+        isFieldsShape
           ? "Provider returned no extracted fields for this model"
           : "Provider returned no answers for this model",
-      };
+        res.status,
+      );
     }
-    return { ok: true, latencyMs, error: null, status: res.status };
+    return pass({ status: res.status });
   }
 
   const res = await fetch(`${baseUrl}/api/v1/chat/completions`, {
@@ -232,7 +242,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
 
   if (!res.ok) {
     const detail = parsed?.error?.message || parsed?.msg || parsed?.message || parsed?.error || rawText;
-    return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 500)}` : ""}`, status: res.status };
+    return fail(`HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 500)}` : ""}`, res.status);
   }
 
   const providerStatus = parsed?.status;
@@ -242,22 +252,12 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
     && String(providerStatus) !== "200"
     && String(providerStatus) !== "0";
   if (hasProviderErrorStatus && providerMsg) {
-    return {
-      ok: false,
-      latencyMs,
-      status: res.status,
-      error: `Provider status ${providerStatus}: ${String(providerMsg).slice(0, 240)}`,
-    };
+    return fail(`Provider status ${providerStatus}: ${String(providerMsg).slice(0, 240)}`, res.status);
   }
 
   if (parsed?.error) {
     const providerError = parsed?.error?.message || parsed?.error || "Provider returned an error";
-    return {
-      ok: false,
-      latencyMs,
-      status: res.status,
-      error: String(providerError).slice(0, 240),
-    };
+    return fail(String(providerError).slice(0, 240), res.status);
   }
 
   const hasChoices = Array.isArray(parsed?.choices) && parsed.choices.length > 0;
@@ -273,17 +273,22 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
     firstChoice.message?.thinking_content;
   const contentEmpty = !String(firstChoice.message?.content || "").trim();
   if (hasChoices && firstChoice.finish_reason === "length" && contentEmpty && hasReasoning) {
-    return { ok: true, latencyMs, error: null, status: res.status, note: "reasoning-only response (length-limited)" };
+    return pass({ status: res.status, note: "reasoning-only response (length-limited)" });
   }
 
   if (!hasChoices) {
-    return {
-      ok: false,
-      latencyMs,
-      status: res.status,
-      error: "Provider returned no completion choices for this model",
-    };
+    return fail("Provider returned no completion choices for this model", res.status);
   }
 
-  return { ok: true, latencyMs, error: null, status: res.status };
+  const usage = parsed?.usage || {};
+  const completionTokens = Number.isFinite(usage.completion_tokens) ? usage.completion_tokens : null;
+  const promptTokens = Number.isFinite(usage.prompt_tokens) ? usage.prompt_tokens : null;
+  const contentText = String(firstChoice.message?.content || "");
+  const outputTokens = completionTokens ?? (contentText ? Math.ceil(contentText.length / 4) : null);
+  return pass({
+    status: res.status,
+    outputTokens,
+    promptTokens,
+    tokensPerSecond: outputTokens && elapsedMs() > 0 ? (outputTokens * 1000) / elapsedMs() : null,
+  });
 }

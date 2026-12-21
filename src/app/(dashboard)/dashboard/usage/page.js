@@ -6,6 +6,7 @@ import { RequestLogger, SegmentedControl } from "@/shared/components";
 import Button from "@/shared/components/Button";
 import UsageStats, { UsagePageSkeleton, UsageStatsSkeleton } from "@/shared/components/UsageStats";
 import RequestDetailsTab from "./components/RequestDetailsTab";
+import AnalyticsTab from "./components/AnalyticsTab";
 import DeleteByTimeModal from "./components/DeleteByTimeModal";
 
 const PERIODS = [
@@ -29,12 +30,12 @@ function UsageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const [period, setPeriod] = useState("today");
+  const [period, setPeriod] = useState("7d");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [statsKey, setStatsKey] = useState(0);
 
   const tabFromUrl = searchParams.get("tab");
-  const activeTab = tabFromUrl && ["overview", "logs", "details"].includes(tabFromUrl)
+  const activeTab = tabFromUrl && ["overview", "analytics", "logs", "details"].includes(tabFromUrl)
     ? tabFromUrl
     : "overview";
 
@@ -52,6 +53,7 @@ function UsageContent() {
         <SegmentedControl
           options={[
             { value: "overview", label: "Overview" },
+            { value: "analytics", label: "Analytics" },
             { value: "details", label: "Details" },
           ]}
           value={activeTab}
@@ -84,6 +86,9 @@ function UsageContent() {
         <Suspense fallback={<UsageStatsSkeleton />}>
           <UsageStats key={statsKey} period={period} setPeriod={setPeriod} hidePeriodSelector />
         </Suspense>
+      )}
+      {activeTab === "analytics" && (
+        <AnalyticsTab period={period} />
       )}
       {activeTab === "logs" && <RequestLogger />}
       {activeTab === "details" && <RequestDetailsTab />}

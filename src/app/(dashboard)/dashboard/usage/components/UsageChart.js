@@ -55,24 +55,40 @@ export default function UsageChart({ period = "7d" }) {
 
   const cfg = VIEW_CONFIG[viewMode];
   const hasData = data.some((d) => (d[cfg.dataKey] || 0) > 0);
+  const total = data.reduce((sum, d) => sum + (d[cfg.dataKey] || 0), 0);
+  const peak = data.reduce((best, d) => ((d[cfg.dataKey] || 0) > (best?.[cfg.dataKey] || 0) ? d : best), null);
+  const activeBuckets = data.filter((d) => (d[cfg.dataKey] || 0) > 0).length;
+  const fmtTotal = viewMode === "cost" ? (n) => `$${(n || 0).toFixed(2)}` : viewMode === "requests" ? fmtRequests : fmtCompactTokens;
 
   return (
     <Card className="flex min-w-0 flex-col gap-3 p-3 sm:p-4">
-      <div
-        className="grid w-full items-center gap-1 rounded-full lg-inset p-1 sm:w-auto sm:self-start"
-        style={{ gridTemplateColumns: `repeat(${VIEW_MODES.length}, minmax(0, 1fr))` }}
-      >
-        {VIEW_MODES.map((m) => (
-          <button
-            key={m.value}
-            type="button"
-            aria-pressed={viewMode === m.value}
-            onClick={() => setViewMode(m.value)}
-            className={`px-3 py-1 rounded-brand text-sm font-medium transition-colors ${viewMode === m.value ? "bg-primary text-on-primary" : "text-text-muted hover:text-text-main hover:bg-surface-2"}`}
-          >
-            {m.label}
-          </button>
-        ))}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="whitespace-nowrap text-xl font-bold tabular-nums text-text-main" title={fmtTotal(total)}>
+            {fmtTotal(total)}
+          </span>
+          <span className="truncate text-xs text-text-muted">
+            total {cfg.label.toLowerCase()}
+            {peak ? ` · peak ${fmtTotal(peak[cfg.dataKey])} at ${peak.label}` : ""}
+            {activeBuckets > 0 ? ` · ${activeBuckets} active buckets` : ""}
+          </span>
+        </div>
+        <div
+          className="grid w-full items-center gap-1 rounded-full lg-inset p-1 sm:w-auto"
+          style={{ gridTemplateColumns: `repeat(${VIEW_MODES.length}, minmax(0, 1fr))` }}
+        >
+          {VIEW_MODES.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              aria-pressed={viewMode === m.value}
+              onClick={() => setViewMode(m.value)}
+              className={`px-3 py-1 rounded-brand text-sm font-medium transition-colors ${viewMode === m.value ? "bg-primary text-on-primary" : "text-text-muted hover:text-text-main hover:bg-surface-2"}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading ? (
@@ -121,6 +137,7 @@ export default function UsageChart({ period = "7d" }) {
                 color: "var(--color-text-main)",
               }}
               formatter={(value) => [cfg.formatter(value), cfg.label]}
+              labelFormatter={(label) => `${cfg.label}: ${label}`}
             />
             <Area
               type="monotone"

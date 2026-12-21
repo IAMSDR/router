@@ -3,6 +3,7 @@ import { keyAccessDeniedMessage } from "@/shared/constants/keyAccess";
 import { parseSSELine } from "open-sse/utils/streamHelpers.js";
 import { stripModelContextMarker } from "open-sse/utils/modelMarkers.js";
 import { getInternalHeaders } from "./ping";
+import { recordModelTest } from "@/lib/localDb";
 
 const TIMEOUT_MS = 30_000;
 
@@ -35,6 +36,10 @@ export async function benchmarkChatModel(model, requestSignal) {
       ? (outputTokens - 1) * 1000 / (lastTokenMs - firstTokenMs)
       : null,
   });
+  const save = (value) => {
+    recordModelTest(model, value).catch(() => {});
+    return value;
+  };
 
   try {
     const response = await fetch(`${baseUrl}/api/v1/chat/completions`, {
@@ -57,15 +62,15 @@ export async function benchmarkChatModel(model, requestSignal) {
       const data = await response.json().catch(() => null);
       signal.throwIfAborted();
       const detail = data?.error?.message || data?.message || data?.error;
-      if (status === 401 && (detail === "Missing API key" || detail === "Invalid API key")) {
-        return { ...result("This test needs an active 9Router API key."), blocked: true };
-      }
-      if (detail === keyAccessDeniedMessage(model) || ["key_expired", "quota_exceeded"].includes(data?.error?.code)) {
-        return { ...result(String(detail).slice(0, 500)), blocked: true };
-      }
-      if (!response.ok) return result(`HTTP ${status}${detail ? `: ${String(detail).slice(0, 500)}` : ""}`);
-      if (detail) return result(String(detail).slice(0, 500));
-      return result(hasOutput(data?.choices?.[0]?.message) ? null : "No output received");
+    if (status === 401 && (detail === "Missing API key" || detail === "Invalid API key")) {
+      return save({ ...result("This test needs an active 9Router API key."), blocked: true });
+    }
+    if (detail === keyAccessDeniedMessage(model) || ["key_expired", "quota_exceeded"].includes(data?.error?.code)) {
+      return save({ ...result(String(detail).slice(0, 500)), blocked: true });
+    }
+    if (!response.ok) return save(result(`HTTP ${status}${detail ? `: ${String(detail).slice(0, 500)}` : ""}`));
+    if (detail) return save(result(String(detail).slice(0, 500)));
+    return save(result(hasOutput(data?.choices?.[0]?.message) ? null : "No output received"));
     }
 
     if (!response.body) return result("Empty response stream");
@@ -80,8 +85,8 @@ export async function benchmarkChatModel(model, requestSignal) {
       for (const line of lines) {
         if (!line.startsWith("data:")) continue;
         const event = parseSSELine(line);
-        if (event?.error) return result(String(event.error.message || event.error).slice(0, 500));
-        if (event?.done) return result(firstTokenMs === null ? "No output received" : null);
+        if (event?.error) return save(result(String(event.error.message || event.error).slice(0, 500)));
+        if (event?.done) return save(result(firstTokenMs === null ? "No output received" : null));
         if (hasOutput(event?.choices?.[0]?.delta)) {
           lastTokenMs = receivedAt;
           firstTokenMs ??= lastTokenMs;
@@ -92,10 +97,10 @@ export async function benchmarkChatModel(model, requestSignal) {
       }
     }
 
-    if (!finished) return result("Response stream ended early");
-    return result(firstTokenMs === null ? "No output received" : null);
+    if (!finished) return save(result("Response stream ended early"));
+    return save(result(firstTokenMs === null ? "No output received" : null));
   } catch (error) {
     if (requestSignal.aborted) throw error;
-    return result(timeout.aborted ? "No complete response within 30 seconds" : "Could not read the model response");
+    return save(result(timeout.aborted ? "No complete response within 30 seconds" : "Could not read the model response"));
   }
 }

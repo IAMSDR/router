@@ -62,6 +62,11 @@ export {
   getModelCapabilities, getModelCapabilitiesForModel, updateModelCapabilities, deleteModelCapabilities, initModelCapabilities,
 } from "./repos/capabilitiesRepo.js";
 
+// Model test history
+export {
+  recordModelTest, getModelTestHistory, clearModelTestHistory, getAllModelTestHistory,
+} from "./repos/modelTestRepo.js";
+
 // Usage
 export {
   statsEmitter, trackPendingRequest, getActiveRequests, getActiveProviders,

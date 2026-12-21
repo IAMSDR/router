@@ -217,7 +217,7 @@ async function readForcedSSE({ providerResponse, sourceFormat, targetFormat, pro
 
       const usage = withEstimatedUsage(jsonResponse.usage || {}, body, jsonResponse, FORMATS.OPENAI);
       appendLog({ tokens: usage, status: "200 OK" });
-      saveUsageStats({ provider, model, tokens: usage, connectionId, apiKey, endpoint: clientRawRequest?.endpoint, silent: true });
+      saveUsageStats({ provider, model, tokens: usage, connectionId, apiKey, endpoint: clientRawRequest?.endpoint, latency: { total: Date.now() - requestStartTime }, silent: true });
       if (log?.line) log.line(reqTag, "📊", formatDoneLine({ usage, latency: { total: Date.now() - requestStartTime } }));
 
       // Same cache-inclusive total for the recorded detail, so the DB and the
@@ -333,7 +333,7 @@ async function readForcedSSE({ providerResponse, sourceFormat, targetFormat, pro
 
     const usage = withEstimatedUsage(parsed.usage || {}, body, parsed, FORMATS.OPENAI);
     appendLog({ tokens: usage, status: "200 OK" });
-    saveUsageStats({ provider, model, tokens: usage, connectionId, apiKey, endpoint: clientRawRequest?.endpoint, silent: true });
+    saveUsageStats({ provider, model, tokens: usage, connectionId, apiKey, endpoint: clientRawRequest?.endpoint, latency: { total: Date.now() - requestStartTime }, silent: true });
     if (log?.line) log.line(reqTag, "📊", formatDoneLine({ usage, latency: { total: Date.now() - requestStartTime } }));
 
     const totalLatency = Date.now() - requestStartTime;

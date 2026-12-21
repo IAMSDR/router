@@ -105,39 +105,63 @@ export default function ModelBenchmark({ providerId, disabledModelIds, onDisable
       </div>
       {error && <p role="status" className="break-words text-xs text-red-600 dark:text-red-400">{error}</p>}
       {results.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[32rem] text-left text-xs">
-            <caption className="sr-only">Provider model benchmark results</caption>
-            <thead className="bg-sidebar text-text-muted">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">Model</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Response</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">First token</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Total</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Tokens/s</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {results.map(({ model, id, ok, blocked, error, responseMs, firstTokenMs, totalMs, tokensPerSecond }) => (
-                <tr key={model}>
-                  <th scope="row" className="w-1/2 break-all px-3 py-2 align-top font-medium">
-                    {model}
-                    {ok
-                      ? <p className="text-green-700 dark:text-green-400">Passed</p>
-                      : <p className="break-words text-red-600 dark:text-red-400">{blocked ? `Not tested: ${error}` : error || "Failed"}</p>}
-                    {disabledIds.has(id) && <p className="text-text-muted">Disabled</p>}
-                  </th>
-                  <td className="whitespace-nowrap px-3 py-2 text-right align-top tabular-nums">{formatMs(responseMs)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right align-top tabular-nums">{formatMs(firstTokenMs)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right align-top tabular-nums">{formatMs(totalMs)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right align-top tabular-nums">
-                    {Number.isFinite(tokensPerSecond) ? tokensPerSecond.toFixed(1) : "—"}
-                  </td>
+        <>
+          {/* Mobile: stacked cards */}
+          <div className="flex flex-col gap-2 sm:hidden">
+            {results.map(({ model, id, ok, blocked, error, responseMs, firstTokenMs, totalMs, tokensPerSecond }) => (
+              <div key={model} className="rounded-lg border border-border px-3 py-2">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 break-all text-xs font-medium">{model}</p>
+                  <span className={`shrink-0 text-[11px] font-medium ${ok ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                    {ok ? "Passed" : (blocked ? "Not tested" : "Failed")}
+                  </span>
+                </div>
+                <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] text-text-muted tabular-nums">
+                  <span>Response {formatMs(responseMs)}</span>
+                  <span>First token {formatMs(firstTokenMs)}</span>
+                  <span>Total {formatMs(totalMs)}</span>
+                  <span>Speed {Number.isFinite(tokensPerSecond) ? `${tokensPerSecond.toFixed(1)} tok/s` : "—"}</span>
+                </div>
+                {!ok && <p className="mt-1 break-words text-[11px] text-red-600 dark:text-red-400">{blocked ? `Not tested: ${error}` : error || "Failed"}</p>}
+                {disabledIds.has(id) && <p className="mt-0.5 text-[11px] text-text-muted">Disabled</p>}
+              </div>
+            ))}
+          </div>
+          {/* Desktop: table */}
+          <div className="hidden overflow-x-auto rounded-lg border border-border sm:block">
+            <table className="w-full text-left text-xs">
+              <caption className="sr-only">Provider model benchmark results</caption>
+              <thead className="bg-sidebar text-text-muted">
+                <tr>
+                  <th scope="col" className="px-3 py-2 font-medium">Model</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">Response</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">First token</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">Total</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">Tokens/s</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {results.map(({ model, id, ok, blocked, error, responseMs, firstTokenMs, totalMs, tokensPerSecond }) => (
+                  <tr key={model}>
+                    <th scope="row" className="w-1/2 break-all px-3 py-2 align-top font-medium">
+                      {model}
+                      {ok
+                        ? <p className="text-green-700 dark:text-green-400">Passed</p>
+                        : <p className="break-words text-red-600 dark:text-red-400">{blocked ? `Not tested: ${error}` : error || "Failed"}</p>}
+                      {disabledIds.has(id) && <p className="text-text-muted">Disabled</p>}
+                    </th>
+                    <td className="whitespace-nowrap px-3 py-2 text-right align-top tabular-nums">{formatMs(responseMs)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right align-top tabular-nums">{formatMs(firstTokenMs)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right align-top tabular-nums">{formatMs(totalMs)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right align-top tabular-nums">
+                      {Number.isFinite(tokensPerSecond) ? tokensPerSecond.toFixed(1) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       {results.length > 0 && (
         <p className="text-xs text-text-muted">

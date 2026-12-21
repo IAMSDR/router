@@ -1,3 +1,18 @@
+# v0.2.16 (2026-12-21)
+
+## Features & Improvements
+- **Model test details + persistent history**: every model test (single test, Test All Models, provider bulk test) now reports latency, output tokens, and tokens per second, and each run is saved to a per-model history (last 50 runs) backed by the existing KV store — no migration needed. A "Test history" link on the model row opens a modal (bottom sheet on mobile) listing past runs with pass/fail, latency, tok/s, token counts, relative timestamps, refresh and clear actions. History keys use the storage-alias model so entries match what the test API actually pings.
+- **Usage Analytics tab**: new `Analytics` tab on the Usage page (`?tab=analytics`) with a health overview (requests, success rate, avg/p95 latency, avg TTFT, tokens, est. cost), standout cards (peak hour, top model, slowest model, highest error rate), a requests-per-hour chart with error highlighting, a sortable model health & latency table with a per-model drilldown (p95 latency/TTFT, cached tokens, error rate, cost, last used), and a provider health rollup. Powered by a new `GET /api/usage/insights` endpoint aggregating `requestDetails` (latency/status) and `usageHistory` (tokens/cost). Provider names resolve through custom nodes instead of raw UUIDs.
+- **Usage overview modernization**: overview cards gain icons and context sub-lines (tokens per request, cache-hit rate, token totals); the usage chart header shows the period total, peak bucket and active buckets; provider/model breakdown charts gain a cost-view toggle; the Recent Requests panel adds a latency column.
+- **Mobile usage fixes**: the 9-column request-details table and the benchmark table become stacked cards under 640px, model rows go full-width with wrapping IDs, and the test-history modal opens as a bottom sheet (with a new `slide-in-bottom` animation that respects reduced motion) — no horizontal scrolling on narrow screens.
+
+## Data
+- **`usageHistory.latencyMs`**: new column (auto-added by schema sync on boot) recording per-request duration from all chat handlers, so latency analytics work even when request-details capture is disabled.
+
+## Verification
+- `npm run build` green; ESLint on changed files shows no new errors (remaining errors are pre-existing).
+- E2E with a mock OpenAI provider: 8 requests (streaming + non-streaming) through the router confirmed `latencyMs` persisted, the insights API aggregates correctly (success rate, avg/p95 latency, TTFT, per-model/provider rollups), the model-test metrics panel and history modal persist and list runs, and desktop + 390px mobile views render without horizontal scroll.
+
 # v0.2.15 (2026-12-20)
 
 ## Features & Improvements

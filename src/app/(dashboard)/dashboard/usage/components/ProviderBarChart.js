@@ -19,6 +19,7 @@ const COLORS = ["#6366f1", "#14b8a6", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"
 
 export default function ProviderBarChart({ byProvider }) {
   const [viewMode, setViewMode] = useState("tokens");
+  const [showCost, setShowCost] = useState(false);
 
   const chartData = useMemo(() => {
     if (!byProvider) return [];
@@ -27,35 +28,48 @@ export default function ProviderBarChart({ byProvider }) {
         name: id,
         tokens: (data.promptTokens || 0) + (data.completionTokens || 0),
         requests: data.requests || 0,
+        cost: data.cost || 0,
       }))
-      .filter((d) => d[viewMode] > 0)
-      .sort((a, b) => b[viewMode] - a[viewMode]);
-  }, [byProvider, viewMode]);
+      .filter((d) => (showCost ? d.cost : d[viewMode]) > 0)
+      .sort((a, b) => (showCost ? b.cost - a.cost : b[viewMode] - a[viewMode]));
+  }, [byProvider, viewMode, showCost]);
 
-  const fmt = viewMode === "tokens" ? fmtCompactTokens : String;
-  const label = viewMode === "tokens" ? "Tokens" : "Requests";
+  const metric = showCost ? "cost" : viewMode;
+  const fmt = metric === "cost" ? (n) => `$${(n || 0).toFixed(2)}` : viewMode === "tokens" ? fmtCompactTokens : String;
+  const label = metric === "cost" ? "Cost" : viewMode === "tokens" ? "Tokens" : "Requests";
 
   return (
     <Card className="flex min-w-0 flex-col gap-3 p-3 sm:p-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-text-muted uppercase tracking-wide">By Provider</span>
-        <div className="grid grid-cols-2 items-center gap-1 rounded-full lg-inset p-1">
+        <span className="text-xs font-semibold text-text-muted uppercase tracking-wide">By Provider</span>
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            aria-pressed={viewMode === "tokens"}
-            onClick={() => setViewMode("tokens")}
-            className={`px-2.5 py-0.5 rounded-brand text-xs font-medium transition-colors ${viewMode === "tokens" ? "bg-primary text-on-primary" : "text-text-muted hover:text-text-main hover:bg-surface-2"}`}
+            aria-pressed={showCost}
+            onClick={() => setShowCost((v) => !v)}
+            className={`px-2 py-0.5 rounded-brand text-[11px] font-medium transition-colors ${showCost ? "bg-warning/15 text-warning" : "text-text-muted hover:text-text-main hover:bg-surface-2"}`}
+            title="Toggle cost view"
           >
-            Tokens
+            $
           </button>
-          <button
-            type="button"
-            aria-pressed={viewMode === "requests"}
-            onClick={() => setViewMode("requests")}
-            className={`px-2.5 py-0.5 rounded-brand text-xs font-medium transition-colors ${viewMode === "requests" ? "bg-primary text-on-primary" : "text-text-muted hover:text-text-main hover:bg-surface-2"}`}
-          >
-            Requests
-          </button>
+          <div className="grid grid-cols-2 items-center gap-1 rounded-full lg-inset p-1">
+            <button
+              type="button"
+              aria-pressed={viewMode === "tokens"}
+              onClick={() => setViewMode("tokens")}
+              className={`px-2.5 py-0.5 rounded-brand text-xs font-medium transition-colors ${viewMode === "tokens" ? "bg-primary text-on-primary" : "text-text-muted hover:text-text-main hover:bg-surface-2"}`}
+            >
+              Tokens
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === "requests"}
+              onClick={() => setViewMode("requests")}
+              className={`px-2.5 py-0.5 rounded-brand text-xs font-medium transition-colors ${viewMode === "requests" ? "bg-primary text-on-primary" : "text-text-muted hover:text-text-main hover:bg-surface-2"}`}
+            >
+              Requests
+            </button>
+          </div>
         </div>
       </div>
 
@@ -91,7 +105,7 @@ export default function ProviderBarChart({ byProvider }) {
               }}
               formatter={(value) => [fmt(value), label]}
             />
-            <Bar dataKey={viewMode} radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false}>
+            <Bar dataKey={metric} radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false}>
               {chartData.map((_, i) => (
                 <Cell key={i} fill={COLORS[i % COLORS.length]} fillOpacity={0.85} />
               ))}

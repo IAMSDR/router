@@ -6,10 +6,11 @@ import { Button, CapacityBadges } from "@/shared/components";
 import { ConfirmModal } from "@/shared/components/Modal";
 import { getProviderCustomModelRows, isFreeModelId } from "@/shared/utils/providerCustomModels";
 import { useModelCaps } from "@/shared/hooks/useModelCaps";
+import ModelTestResult from "@/shared/components/ModelTestResult";
 import EditCapabilitiesModal from "./EditCapabilitiesModal";
 import ModelImportSplitButton from "../components/ModelImportSplitButton";
 
-function CompatibleModelRow({ modelId, fullModel, copied, onCopy, onDeleteAlias, onTest, testResult, isTesting, caps, onEditCaps }) {
+function CompatibleModelRow({ modelId, fullModel, storageModel, copied, onCopy, onDeleteAlias, onTest, testResult, isTesting, caps, onEditCaps }) {
   const testStatus = testResult ? (testResult.ok ? "ok" : "error") : null;
   const borderColor = testStatus === "ok"
     ? "border-green-500/40"
@@ -24,75 +25,75 @@ function CompatibleModelRow({ modelId, fullModel, copied, onCopy, onDeleteAlias,
     : undefined;
 
   return (
-    <div className={`flex items-center gap-3 p-3 rounded-lg border ${borderColor} hover:bg-sidebar/50`}>
-      <span
-        className="material-symbols-outlined text-base text-text-muted"
-        style={iconColor ? { color: iconColor } : undefined}
-      >
-        {testStatus === "ok" ? "check_circle" : testStatus === "error" ? "cancel" : "smart_toy"}
-      </span>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <p className="text-sm font-medium truncate">{modelId}</p>
-          {caps && <CapacityBadges caps={caps} colorOverride="text-text-muted/70" size={12} />}
-        </div>
-        <div className="flex items-center gap-1 mt-1">
-          <code className="text-xs text-text-muted font-mono bg-sidebar px-1.5 py-0.5 rounded">{fullModel}</code>
-          <div className="relative group/btn">
-            <button
-              onClick={() => onCopy(fullModel, `model-${modelId}`)}
-              className="p-0.5 hover:bg-sidebar rounded text-text-muted hover:text-primary cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-sm">
-                {copied === `model-${modelId}` ? "check" : "content_copy"}
-              </span>
-            </button>
-            <span className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-              {copied === `model-${modelId}` ? "Copied!" : "Copy"}
-            </span>
+    <div className={`rounded-lg border p-3 ${borderColor} hover:bg-sidebar/50`}>
+      <div className="flex items-start gap-3">
+        <span
+          className="material-symbols-outlined mt-0.5 shrink-0 text-base text-text-muted"
+          style={iconColor ? { color: iconColor } : undefined}
+        >
+          {testStatus === "ok" ? "check_circle" : testStatus === "error" ? "cancel" : "smart_toy"}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-medium">{modelId}</p>
+            {caps && <CapacityBadges caps={caps} colorOverride="text-text-muted/70" size={12} />}
           </div>
-          {onEditCaps && (
+          <div className="mt-1 flex flex-wrap items-center gap-1">
+            <code className="break-all rounded bg-sidebar px-1.5 py-0.5 font-mono text-xs text-text-muted">{fullModel}</code>
             <div className="relative group/btn">
               <button
-                onClick={onEditCaps}
-                className="p-0.5 hover:bg-sidebar rounded text-text-muted hover:text-primary transition-colors cursor-pointer"
-                title="Configure capabilities"
+                onClick={() => onCopy(fullModel, `model-${modelId}`)}
+                className="cursor-pointer rounded p-0.5 text-text-muted hover:bg-sidebar hover:text-primary"
               >
-                <span className="material-symbols-outlined text-sm">tune</span>
-              </button>
-              <span className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-                Capabilities
-              </span>
-            </div>
-          )}
-          {onTest && (
-            <div className="relative group/btn">
-              <button
-                onClick={onTest}
-                disabled={isTesting}
-                className="p-0.5 hover:bg-sidebar rounded text-text-muted hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-sm" style={isTesting ? { animation: "spin 1s linear infinite" } : undefined}>
-                  {isTesting ? "progress_activity" : "science"}
+                <span className="material-symbols-outlined text-sm">
+                  {copied === `model-${modelId}` ? "check" : "content_copy"}
                 </span>
               </button>
-              <span className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-                {isTesting ? "Testing..." : "Test"}
+              <span className="pointer-events-none absolute left-1/2 top-5 -translate-x-1/2 whitespace-nowrap text-[10px] text-text-muted opacity-0 transition-opacity group-hover/btn:opacity-100">
+                {copied === `model-${modelId}` ? "Copied!" : "Copy"}
               </span>
             </div>
-          )}
+            {onEditCaps && (
+              <div className="relative group/btn">
+                <button
+                  onClick={onEditCaps}
+                  className="cursor-pointer rounded p-0.5 text-text-muted transition-colors hover:bg-sidebar hover:text-primary"
+                  title="Configure capabilities"
+                >
+                  <span className="material-symbols-outlined text-sm">tune</span>
+                </button>
+                <span className="pointer-events-none absolute left-1/2 top-5 -translate-x-1/2 whitespace-nowrap text-[10px] text-text-muted opacity-0 transition-opacity group-hover/btn:opacity-100">
+                  Capabilities
+                </span>
+              </div>
+            )}
+            {onTest && (
+              <div className="relative group/btn">
+                <button
+                  onClick={onTest}
+                  disabled={isTesting}
+                  className="cursor-pointer rounded p-0.5 text-text-muted transition-colors hover:bg-sidebar hover:text-primary disabled:opacity-50"
+                >
+                  <span className="material-symbols-outlined text-sm" style={isTesting ? { animation: "spin 1s linear infinite" } : undefined}>
+                    {isTesting ? "progress_activity" : "science"}
+                  </span>
+                </button>
+                <span className="pointer-events-none absolute left-1/2 top-5 -translate-x-1/2 whitespace-nowrap text-[10px] text-text-muted opacity-0 transition-opacity group-hover/btn:opacity-100">
+                  {isTesting ? "Testing..." : "Test"}
+                </span>
+              </div>
+            )}
+          </div>
+          <ModelTestResult model={storageModel || fullModel} result={testResult} testing={isTesting} />
         </div>
-        {testStatus === "error" && !isTesting && (
-          <p role="status" className="mt-1 break-words text-xs text-red-500">{testResult.error}</p>
-        )}
+        <button
+          onClick={onDeleteAlias}
+          className="cursor-pointer rounded p-1 text-red-500 hover:bg-red-500/10"
+          title="Remove model"
+        >
+          <span className="material-symbols-outlined text-sm">delete</span>
+        </button>
       </div>
-      <button
-        onClick={onDeleteAlias}
-        className="p-1 hover:bg-red-500/10 rounded text-red-500 cursor-pointer"
-        title="Remove model"
-      >
-        <span className="material-symbols-outlined text-sm">delete</span>
-      </button>
     </div>
   );
 }
@@ -141,7 +142,7 @@ export default function CompatibleModelsSection({
       const data = await res.json();
       const ok = res.ok && data.ok === true;
       const error = ok ? null : data.error || `Model test failed (HTTP ${res.status})`;
-      setModelTestResults((prev) => ({ ...prev, [modelId]: { ok, error } }));
+      setModelTestResults((prev) => ({ ...prev, [modelId]: { ...data, ok, error } }));
     } catch {
       setModelTestResults((prev) => ({ ...prev, [modelId]: { ok: false, error: "Model test failed" } }));
     } finally {
@@ -520,6 +521,7 @@ export default function CompatibleModelsSection({
               key={`${source}-${providerStorageAlias}/${id}`}
               modelId={id}
               fullModel={`${providerDisplayAlias}/${id}`}
+              storageModel={`${providerStorageAlias}/${id}`}
               copied={copied}
               onCopy={onCopy}
               onDeleteAlias={() => source === "custom" ? onDeleteCustomModel(id) : onDeleteAlias(alias)}

@@ -299,7 +299,55 @@ export default function RequestDetailsTab() {
       </Card>
 
       <Card padding="none">
-        <div className="overflow-x-auto">
+        {/* Mobile: stacked cards (the 9-column table needs 880px+ to be readable) */}
+        <div className="divide-y divide-black/5 dark:border-white/5 dark:divide-white/5 sm:hidden">
+          {loading ? (
+            <div className="p-8 text-center text-text-muted">
+              <div className="flex items-center justify-center gap-2">
+                <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>
+                Loading...
+              </div>
+            </div>
+          ) : details.length === 0 ? (
+            <div className="p-8 text-center text-text-muted">No request details found</div>
+          ) : (
+            details.map((detail, index) => (
+              <div key={`${detail.id}-${index}`} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 break-all font-mono text-xs text-text-main">{detail.model}</p>
+                  <span className="shrink-0 text-[10px] text-text-muted">{new Date(detail.timestamp).toLocaleString()}</span>
+                </div>
+                <div className="mt-1 text-xs text-text-muted">
+                  {getProviderName(detail.provider, providerNameCache)}
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] text-text-muted tabular-nums">
+                  <span>In {getInputTokens(detail.tokens).toLocaleString()}</span>
+                  <span>Out {getOutputTokens(detail.tokens).toLocaleString()}</span>
+                  {getCachedTokens(detail.tokens) > 0 && <span>Cached {getCachedTokens(detail.tokens).toLocaleString()}</span>}
+                  {getCacheCreationTokens(detail.tokens) > 0 && <span>Cache write {getCacheCreationTokens(detail.tokens).toLocaleString()}</span>}
+                  <span>TTFT {detail.latency?.ttft || 0}ms</span>
+                  <span>Total {detail.latency?.total || 0}ms</span>
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => handleViewDetail(detail)}>Detail</Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon="delete"
+                    aria-label={`Delete request ${detail.id}`}
+                    title="Delete this record"
+                    onClick={() => { setDeleteError(""); setSingleDeleteTarget(detail); }}
+                  >
+                    {""}
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop: full table */}
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[880px]">
             <thead>
               <tr className="border-b border-black/5 dark:border-white/5">

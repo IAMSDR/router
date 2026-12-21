@@ -434,6 +434,12 @@ button:disabled,
 .fade-in { animation: fadeIn 0.2s ease-out forwards; }
 .slide-in-top { animation: slideInFromTop 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
+@keyframes slideInFromBottom {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.slide-in-bottom { animation: slideInFromBottom 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
 @keyframes pulseGlow {
   0%, 100% { opacity: 0.4; transform: scale(1); }
   50% { opacity: 0.7; transform: scale(1.05); }
@@ -1370,6 +1376,7 @@ html.lg-sidebar-open .lg-scroll-region {
   .fade-in,
   .slide-in-right,
   .slide-in-top,
+  .slide-in-bottom,
   .animate-spin,
   .animate-pulse,
   .animate-border-glow,

@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { CapacityBadges } from "@/shared/components";
+import ModelTestResult from "@/shared/components/ModelTestResult";
 import EditCapabilitiesModal from "./EditCapabilitiesModal";
 
-export default function ModelRow({ model, fullModel, alias, copied, onCopy, testStatus, isCustom, isFree, onDeleteAlias, onTest, isTesting, onDisable, caps, thinkingSuffix }) {
+export default function ModelRow({ model, fullModel, storageModel, alias, copied, onCopy, testResult, isCustom, isFree, onDeleteAlias, onTest, isTesting, onDisable, caps, thinkingSuffix }) {
   const [showEditCaps, setShowEditCaps] = useState(false);
   const [effectiveCaps, setEffectiveCaps] = useState(caps);
 
@@ -12,6 +13,7 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
   }, [caps]);
 
   const displayModel = thinkingSuffix ? `${fullModel}(${thinkingSuffix})` : fullModel;
+  const testStatus = testResult ? (testResult.ok ? "ok" : "error") : null;
   const borderColor = testStatus === "ok"
     ? "border-green-500/40"
     : testStatus === "error"
@@ -26,7 +28,7 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
 
   return (
     <>
-      <div className={`group w-full sm:w-auto min-w-0 max-w-full rounded-lg border px-3 py-2 ${borderColor} hover:bg-sidebar/50`}>
+      <div className={`group w-full min-w-0 max-w-full rounded-lg border px-3 py-2 ${borderColor} hover:bg-sidebar/50`}>
         <div className="flex min-w-0 items-start gap-2 sm:items-center">
           <span
             className="material-symbols-outlined shrink-0 text-base mt-0.5 sm:mt-0"
@@ -110,6 +112,7 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
           ) : null}
         </div>
         </div>
+        <ModelTestResult model={storageModel || fullModel} result={testResult} testing={isTesting} />
       </div>
       {showEditCaps && (
         <EditCapabilitiesModal
@@ -131,10 +134,18 @@ ModelRow.propTypes = {
     id: PropTypes.string.isRequired,
   }).isRequired,
   fullModel: PropTypes.string.isRequired,
+  storageModel: PropTypes.string,
   alias: PropTypes.string,
   copied: PropTypes.string,
   onCopy: PropTypes.func.isRequired,
-  testStatus: PropTypes.oneOf(["ok", "error"]),
+  testResult: PropTypes.shape({
+    ok: PropTypes.bool,
+    latencyMs: PropTypes.number,
+    tokensPerSecond: PropTypes.number,
+    outputTokens: PropTypes.number,
+    error: PropTypes.string,
+    note: PropTypes.string,
+  }),
   isCustom: PropTypes.bool,
   isFree: PropTypes.bool,
   onDeleteAlias: PropTypes.func,
