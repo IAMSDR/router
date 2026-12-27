@@ -312,9 +312,22 @@ export default function ProvidersPage() {
     () => "apikey", "compatible",
   ));
   const oauthEntries = sortProviderCards(getCards(Object.entries(OAUTH_PROVIDERS), dualAuthTypes, "oauth"));
+  const builtinEntries = Object.entries(FREE_TIER_PROVIDERS).filter(
+    ([key, info]) =>
+      BUILTIN_PROVIDER_IDS.has(key) &&
+      !info.hidden &&
+      matchSearch(info.name) &&
+      (info.serviceKinds ?? ["llm"]).includes("llm") &&
+      matchStatus(getProviderStats(key, dualAuthTypes(info, key)), info.noAuth),
+  );
   const freeEntries = sortProviderCards([
     ...getCards(Object.entries(FREE_PROVIDERS), dualAuthTypes, "free"),
-    ...getCards(Object.entries(FREE_TIER_PROVIDERS), dualAuthTypes, "freeTier", true),
+    ...getCards(
+      Object.entries(FREE_TIER_PROVIDERS).filter(([key]) => !BUILTIN_PROVIDER_IDS.has(key)),
+      dualAuthTypes,
+      "freeTier",
+      true,
+    ),
   ]);
   const apikeyEntries = sortProviderCards(getCards(Object.entries(APIKEY_PROVIDERS), dualAuthTypes, "apikey", true));
   const isApikeySearching = !!searchQuery.trim() || statusFilter !== "all";

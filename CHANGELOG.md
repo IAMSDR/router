@@ -1,3 +1,8 @@
+# v0.2.18 (2026-12-27)
+
+## Fixes
+- **Providers page crash (`builtinEntries is not defined`)**: restored the `builtinEntries` declaration in `src/app/(dashboard)/dashboard/providers/page.js` (dropped during the `v0.6.5` merge conflict resolution) and excluded `BUILTIN_PROVIDER_IDS` from `freeEntries` so built-in providers (`mistralvibe`, `minimaxapi`) are not duplicated. Verified with `eslint --rule 'no-undef: error'` across all 13 merged code files.
+
 # v0.2.17 (2026-12-27)
 
 ## Upstream sync
