@@ -12,6 +12,7 @@ import { getThinkingLevels } from "open-sse/providers/thinkingLevels.js";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { useModelCaps } from "@/shared/hooks/useModelCaps";
 import { translate } from "@/i18n/runtime";
+import { mergeCatalogModels, supportsLiveCatalog } from "@/shared/utils/selectableModels";
 import { fetchSuggestedModels } from "@/shared/utils/providerModelsFetcher";
 import { applyQoderModelNames, getProviderCustomModelRows, isFreeModelId } from "@/shared/utils/providerCustomModels";
 import ModelRow from "./ModelRow";
@@ -34,24 +35,6 @@ import { getScheduleSlotLabels } from "@/shared/services/quotaPingSchedule";
 const ONE_BY_ONE_DELAY_MS = 1000;
 
 const MCODE_LEASE_PROVIDERS = new Set(["minimax-code", "minimax-code-global"]);
-
-// Providers whose registry list is only an offline fallback: the dashboard
-// renders the live per-connection catalog from GET /api/providers/[id]/models
-// when one resolves, and falls back to the static rows otherwise.
-// Fork addition: upstream ships only {cursor, zed, claude, commandcode, antigravity}.
-// The fork widened this to every provider the endpoint can actually serve (the
-// endpoint 400s for the rest, so those keep their static list) so a live catalog
-// always wins over a stale registry row — e.g. gh/gpt-4o is missing from the
-// static GitHub list while /v1/models serves it live. Keep this set in sync with
-// PROVIDER_MODELS_CONFIG in src/app/api/providers/[id]/models/route.js.
-const LIVE_MODEL_CATALOG_PROVIDERS = new Set([
-  // upstream's set
-  "cursor", "zed", "claude", "commandcode", "antigravity",
-  // fork additions: providers the models endpoint serves a live catalog for
-  "alicode", "alicode-intl", "alims-intl", "anthropic", "cfrouter", "cline",
-  "clinepass", "codex", "gemini", "gemini-cli", "github", "grok-cli", "kimchi",
-  "kiro", "mistralvibe", "muse", "nous", "ollama-local", "qoder", "qoder-cn",
-]);
 
 const AUTO_PING_SETTINGS_KEYS = {
   claude: "claudeAutoPing",
@@ -103,7 +86,9 @@ export default function ProviderDetailPage() {
   const [scheduleConnection, setScheduleConnection] = useState(null);
   const [suggestedModels, setSuggestedModels] = useState([]);
   const [liveModels, setLiveModels] = useState([]);
-  // Live-catalog fetch warning/error (surfaced for zed only; cursor behavior unchanged).
+  const [refreshingModels, setRefreshingModels] = useState(false);
+  const [lastModelSync, setLastModelSync] = useState(null);
+  const catalogRequest = useRef(0);
   const [liveModelsError, setLiveModelsError] = useState(null);
   const [kiloFreeModels, setKiloFreeModels] = useState([]);
   const [disabledModelIds, setDisabledModelIds] = useState([]);
@@ -307,9 +292,12 @@ export default function ProviderDetailPage() {
   const supportsReconnect = isOAuth && !RECONNECT_UNSUPPORTED_PROVIDERS.has(providerId);
   const isFreeNoAuth = !!FREE_PROVIDERS[providerId]?.noAuth;
   const staticModels = getModelsByProviderId(providerId);
-  const models = LIVE_MODEL_CATALOG_PROVIDERS.has(providerId) && liveModels.length > 0
-    ? liveModels
-    : applyQoderModelNames(staticModels, customModels, getProviderAlias(providerId));
+  const catalogConnection = connections.find((conn) => conn.provider === providerId && supportsLiveCatalog(conn));
+  const catalogId = catalogConnection?.id;
+  const catalogUpdatedAt = catalogConnection?.updatedAt;
+  const models = applyQoderModelNames(
+    catalogId && liveModels.length ? liveModels : staticModels, customModels, getProviderAlias(providerId)
+  );
   const providerAlias = getProviderAlias(providerId);
   
   const isOpenAICompatible = isOpenAICompatibleProvider(providerId);
@@ -454,12 +442,12 @@ export default function ProviderDetailPage() {
 
   // Fetch free models from Kilo API for kilocode provider
   useEffect(() => {
-    if (providerId !== "kilocode") return;
+    if (providerId !== "kilocode" || loading || catalogId) return;
     fetch("/api/providers/kilo/free-models")
       .then((res) => res.json())
       .then((data) => { if (data.models?.length) setKiloFreeModels(data.models); })
-      .catch(() => {});
-  }, [providerId]);
+      .catch((error) => console.warn("Failed to load free models", error.name));
+  }, [providerId, loading, catalogId]);
 
   const fetchConnections = useCallback(async () => {
     try {
@@ -633,67 +621,57 @@ export default function ProviderDetailPage() {
     fetchDisabledModels();
   }, [fetchConnections, fetchAliases, fetchCustomModels, fetchDisabledModels]);
 
-  // Live per-connection catalogs: whenever the provider API exposes a model
-  // catalog (e.g. GitHub Copilot, Kiro, Qoder — see PROVIDER_MODELS_CONFIG in
-  // /api/providers/[id]/models), prefer it over the static registry, which can
-  // lag behind the account's real catalog (e.g. gh/gpt-4o missing from the
-  // static list while /v1/models serves it live). The endpoint 400s for
-  // providers without live support, so those silently keep the static list.
-  // Fires only when the provider id or connection list changes — no polling, no loop.
-  // Zed adds error surfacing (its static registry carries no usable list).
-  useEffect(() => {
-    // Fork addition: the gate keeps the fork's widened live-catalog behaviour
-    // (LIVE_MODEL_CATALOG_PROVIDERS) while skipping the providers the models
-    // endpoint cannot serve at all.
-    const isLiveCatalog = LIVE_MODEL_CATALOG_PROVIDERS.has(providerId)
-      && (providerId !== "cfrouter" || autoFetchCfRouterModels);
-    if (!isLiveCatalog) {
+  const loadCatalog = useCallback(async (force = false) => {
+    const requestId = ++catalogRequest.current;
+    setRefreshingModels(!!catalogId);
+    setLiveModelsError(null);
+    if (!force) {
       setLiveModels([]);
+      setLastModelSync(null);
+    }
+    if (!catalogId) return;
+    if (providerId === "cfrouter" && !force && !autoFetchCfRouterModels) {
+      setRefreshingModels(false);
       return;
     }
-
-    const connection = connections.find((item) => item.isActive !== false);
-    if (!connection?.id) {
-      setLiveModels([]);
-      if (providerId === "zed") setLiveModelsError(null);
-      return;
-    }
-
-    let cancelled = false;
-    if (providerId === "zed") setLiveModelsError(null);
-    fetch(`/api/providers/${connection.id}/models`, { cache: "no-store" })
-      .then(async (res) => ({ ok: res.ok, data: await res.json().catch(() => null) }))
-      .then(({ ok, data }) => {
-        if (cancelled) return;
-        if (ok && Array.isArray(data?.models) && data.models.length > 0) {
-          setLiveModels(data.models);
-          if (providerId === "zed" && data?.warning) setLiveModelsError(data.warning);
-          return;
-        }
-        // No live catalog (or it failed): clear any stale list so the static
-        // registry list is used instead.
-        setLiveModels([]);
-        if (providerId === "zed") {
-          setLiveModelsError(data?.warning || data?.error || "Zed returned no live models.");
-        }
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setLiveModels([]);
-        if (providerId === "zed") {
-          setLiveModelsError("Failed to reach the Zed model catalog.");
-        }
+    try {
+      const response = await fetch(`/api/providers/${encodeURIComponent(catalogId)}/models`, {
+        method: force ? "POST" : "GET", cache: "no-store",
       });
+      const data = await response.json();
+      if (requestId !== catalogRequest.current) return;
+      if (!response.ok || data.provider !== providerId) throw new Error(data.error || "Could not load models");
+      if (data.warning) setLiveModelsError(data.warning);
+      if (data.syncedAt) setLastModelSync(data.syncedAt);
+      if (!data.models?.length) return;
+      const prefixed = ["nous", "qoder", "qoder-cn"].includes(providerId);
+      const models = data.models.map((model) => prefixed && model.id.startsWith(`${providerId}/`)
+        ? { ...model, id: model.id.slice(providerId.length + 1) }
+        : model);
+      setLiveModels(mergeCatalogModels(providerId, models));
+    } catch (error) {
+      if (requestId === catalogRequest.current) setLiveModelsError(error.message);
+    } finally {
+      if (requestId === catalogRequest.current) setRefreshingModels(false);
+    }
+  }, [catalogId, providerId, autoFetchCfRouterModels]);
 
-    return () => { cancelled = true; };
-  }, [providerId, connections, autoFetchCfRouterModels]);
+  useEffect(() => {
+    loadCatalog();
+    return () => { catalogRequest.current++; };
+  }, [loadCatalog, catalogUpdatedAt]);
 
   // Fetch suggested models from provider's public API (if configured)
   useEffect(() => {
     const fetcher = (OAUTH_PROVIDERS[providerId] || APIKEY_PROVIDERS[providerId] || FREE_PROVIDERS[providerId] || FREE_TIER_PROVIDERS[providerId])?.modelsFetcher;
-    if (!fetcher) return;
-    fetchSuggestedModels(fetcher).then(setSuggestedModels);
-  }, [providerId]);
+    setSuggestedModels([]);
+    if (loading || !fetcher || catalogId) return;
+    let cancelled = false;
+    fetchSuggestedModels(fetcher).then((models) => {
+      if (!cancelled) setSuggestedModels(models);
+    });
+    return () => { cancelled = true; };
+  }, [providerId, loading, catalogId]);
 
   const handleSetAlias = async (modelId, alias, providerAliasOverride = providerAlias) => {
     const fullModel = `${providerAliasOverride}/${modelId}`;
@@ -814,7 +792,7 @@ export default function ProviderDetailPage() {
 
     setImportingQoderModels(true);
     try {
-      const res = await fetch(`/api/providers/${activeConnection.id}/models`);
+      const res = await fetch(`/api/providers/${activeConnection.id}/models`, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) {
         alert(data.error || translate("Failed to fetch models"));
@@ -911,7 +889,7 @@ export default function ProviderDetailPage() {
     }
     setImportingClineModels(true);
     try {
-      const res = await fetch(`/api/providers/${activeConnection.id}/models`);
+      const res = await fetch(`/api/providers/${activeConnection.id}/models`, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) {
         alert(data.error || translate("Failed to fetch models"));
@@ -2241,7 +2219,19 @@ export default function ProviderDetailPage() {
             ].filter((m) => { const k = getModelKind(m); return !k || k === "llm"; }).map((m) => m.id);
             const activeIds = allIds.filter((id) => !disabledModelIds.includes(id));
             return (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {catalogId && (
+                  <>
+                    {lastModelSync && (
+                      <span className="text-xs text-text-muted">
+                        {translate("Last sync")} {new Date(lastModelSync).toLocaleString()}
+                      </span>
+                    )}
+                    <Button size="sm" variant="secondary" icon="refresh" disabled={refreshingModels} onClick={() => loadCatalog(true)}>
+                      {refreshingModels ? translate("Syncing...") : translate("Refresh")}
+                    </Button>
+                  </>
+                )}
                 {disabledModelIds.length > 0 && (
                   <Button size="sm" variant="secondary" icon="restart_alt" onClick={handleEnableAll}>
                     Active All
@@ -2285,7 +2275,7 @@ export default function ProviderDetailPage() {
             })()}
           </div>
         )}
-        {providerId === "zed" && !!liveModelsError && (
+        {!!liveModelsError && (
           <p className="text-xs text-red-500 mb-3 break-words">{liveModelsError}</p>
         )}
         {(isFreeNoAuth || connections.some((connection) => connection.isActive !== false)) && (
