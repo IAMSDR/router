@@ -3,7 +3,6 @@
 
 const ICON_ALIASES = {
   "perplexity-agent": "perplexity",
-  "gitlab-duo": "gitlab",
   "vercel-ai-gateway": "vercel",
   "ollama-search": "ollama",
   // MiniMax Code & Minimax Api ride the existing MiniMax brand mark
